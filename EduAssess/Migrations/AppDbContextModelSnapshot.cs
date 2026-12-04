@@ -742,6 +742,10 @@ namespace EduAssess.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("CpfIndice")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTime>("DataNascimento")
                         .HasColumnType("timestamp with time zone");
 
@@ -768,6 +772,8 @@ namespace EduAssess.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CpfIndice");
 
                     b.ToTable("Users");
                 });

@@ -5,8 +5,10 @@
 @* ALTERADO: o layout de login agora aplica o tema do prédio escolhido na URL (/login?unidade=medicina).
    "display: contents" faz o elemento não interferir no layout da tela; ele só carrega as variáveis de cor. *@
 <div class="auth-theme unit-@UnitKey" style="display:contents">
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
     <ThemeToggle Class="theme-toggle-floating" />
-    @Body
+    @* NOVO (acessibilidade): região principal para as telas de login/cadastro. "display: contents" não altera o visual. *@
+    <main id="conteudo" tabindex="-1" style="display:contents">@Body</main>
 </div>
 
 @code {

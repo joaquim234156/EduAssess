@@ -1,3 +1,4 @@
+using EduAssess.Application.Security;
 using EduAssess.Data;
 using EduAssess.Models;
 using EduAssess.Models.Local;
@@ -209,11 +210,13 @@ public sealed class AcademicService(IDbContextFactory<AppDbContext> dbFactory, U
         await session.RequireAsync(Teaching);
         var institutionId = session.InstitutionId ?? throw new UnauthorizedAccessException("Selecione uma instituição.");
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await db.UsuariosInstituicoes.AsNoTracking()
+        // ALTERADO (mascaramento): o telefone sai mascarado para a tela. Mascara na memória, depois da consulta.
+        var rows = await db.UsuariosInstituicoes.AsNoTracking()
             .Where(x => x.InstituicaoId == institutionId && x.Ativa && x.Papel == PapelInstituicao.Aluno && x.Usuario!.Ativa)
             .OrderBy(x => x.Usuario!.Name)
-            .Select(x => new PersonRow(x.UsuarioId, x.Usuario!.Name, x.Usuario.Email, x.Usuario.Telefone))
+            .Select(x => new { x.UsuarioId, x.Usuario!.Name, x.Usuario.Email, x.Usuario.Telefone })
             .ToListAsync();
+        return rows.Select(x => new PersonRow(x.UsuarioId, x.Name, x.Email, PiiMask.Phone(x.Telefone))).ToList();
     }
 
     public async Task<List<StaffRow>> GetStaffAsync()

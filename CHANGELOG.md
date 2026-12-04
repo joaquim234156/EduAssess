@@ -3,6 +3,36 @@
 Todas as mudanças relevantes do projeto. Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Os mesmos comentários estão no código, junto de cada alteração (procure por `NOVO`, `ALTERADO` e `CORREÇÃO`).
 
+## [Não publicado] — Criptografia de dados pessoais, importação CSV, LTI 1.3, impressão de provas e acessibilidade
+
+### Adicionado
+- **Criptografia em repouso de CPF e telefone** (`Application/Security/PiiCrypto`): AES-256-GCM aplicada pelo EF Core (`ValueConverter` no `AppDbContext`), nonce aleatório por gravação, formato `enc1:<idDaChave>:<dados>`. Chaves em `Pii:EncryptionKey` / `Pii:IndexKey` (obrigatórias em produção; em desenvolvimento geradas em `App_Data/dev-pii-keys.json`) e **rotação** por `Pii:PreviousEncryptionKeys`.
+- **Índice cego do CPF** (`UserModel.CpfIndice`, HMAC-SHA256): a regra "já existe uma conta com esse CPF" não pode mais comparar o CPF cifrado. Migration `AddPiiBlindIndex` (coluna `CpfIndice` + índice).
+- **Migração dos dados existentes:** o `DatabaseInitializer` cifra CPF/telefone ainda em texto puro (ou cifrados com chave antiga) e preenche o índice; roda sem efeito quando não há nada a fazer. Dados antigos em texto puro continuam legíveis durante a transição.
+- **Mascaramento** (`PiiMask`): `***.***.***-01` e `(85) *****-4321` nas listas de alunos e de contas pendentes, na tela *Minha conta* e nas respostas da API; leitores de tela ouvem "telefone com final 4321".
+- **Importação de alunos por CSV:** `StudentImportService`, tela `/alunos/importar`, API `POST /importacao/alunos` e modelo em `/ui/modelo-importacao-alunos.csv`. Conferência antes de gravar, tudo ou nada, separador `;`/`,`/tab, UTF-8 ou Windows-1252, até 1000 alunos e 1 MB. Senha aleatória desconhecida por conta (o aluno usa "Esqueci minha senha").
+- **LTI 1.3 (Moodle):** `/lti/login`, `/lti/launch`, `/lti/jwks`, `/lti/config` (`LtiService`, `LtiKeyStore`, `LtiOptions`). Valida assinatura RS256 (JWKS do Moodle), `iss`, `aud`, `exp`, `nonce`, `state` de uso único, versão, tipo de mensagem e `deployment_id`. Só Aluno e Professor entram por LTI; casamento pelo e-mail; auditoria de cada lançamento; link direto para uma página do mesmo host. Desligado por padrão (`Lti:Enabled`).
+- **Impressão de provas e simulados:** `/avaliacoes/{id}/imprimir` (A4, logotipo e nome da instituição, campos do aluno, folha de respostas e gabarito opcionais, questões sem quebra entre páginas) e botão de impressora no cartão da avaliação. Estilos em `impressao.css`.
+- **Acessibilidade WCAG 2.1 AA:** link "Pular para o conteúdo", regiões `<nav>`/`<main>`, foco preso e **Esc** nas janelas, `aria-current` no menu, erros de formulário anunciados (`a11y.js`), contraste do cinza auxiliar corrigido (2,8:1 → ~5:1), foco visível, `prefers-reduced-motion` e `forced-colors` (`acessibilidade.css`).
+
+### Alterado
+- `UserModel`: `Cpf` virou propriedade com campo de apoio (mantém o índice sincronizado) e ganhou o construtor interno `CreateWithPasswordHash` (usado na importação).
+- `AccountRegistrationService`, `AcademicService` e `AccountProfileService`: telefone mascarado; na tela *Minha conta* o campo de telefone é "Novo telefone" (em branco mantém o atual).
+- `GET /auth/users` e respostas de usuário devolvem CPF e telefone mascarados.
+- A auditoria ignora a coluna técnica `CpfIndice`.
+- `Modal`: título ligado por `aria-labelledby`; foco entra, fica preso e volta ao fechar.
+
+### Documentação
+- **Roadmap, Segurança e README corrigidos:** PostgreSQL e trilha de auditoria imutável já estavam concluídos e constavam como pendentes; o README ainda descrevia SQLite (selo, diagrama, stack, banco, configuração e decisões). Gravar resultados de prática já existe em `ResultadosPratica` (marcado como parcial); multi-instituição também marcado como parcial.
+- Novas seções: *Integração com sistema acadêmico (CSV e LTI 1.3)* e *Acessibilidade (WCAG 2.1 AA)*; chaves `Pii:*`, `Import:*` e `Lti:*` na tabela de configuração.
+- `SECURITY.md`: escopo (LTI, criptografia, importação) e recomendações de chaves, rotação e LTI.
+
+### Pendências conhecidas
+- Criptografia do volume/banco e backups cifrados (infraestrutura); cofre de segredos para as chaves.
+- LTI: notas de volta ao Moodle (AGS), lista de turma (NRPS) e *Deep Linking*.
+- Acessibilidade: auditoria manual com leitor de tela e axe/Lighthouse, teste de *reflow* a 320 px e alternativa textual dos gráficos.
+- Esta entrega **não foi compilada nem testada** no ambiente em que foi escrita (sem acesso ao NuGet); rode `dotnet build` e teste os fluxos antes de publicar.
+
 ## [Não publicado] — Identidade das instituições, CLF, selos de questões, simulados do aluno e auditoria
 
 ### Adicionado

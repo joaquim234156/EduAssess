@@ -12,7 +12,7 @@ Cursos, turmas, matrículas, notas, banco de questões, provas e simulados — c
 [![C#](https://img.shields.io/badge/C%23-12-239120?logo=csharp&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
 [![Blazor](https://img.shields.io/badge/Blazor-Server-512BD4?logo=blazor&logoColor=white)](https://learn.microsoft.com/aspnet/core/blazor/)
 [![EF Core](https://img.shields.io/badge/EF%20Core-8.0-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/ef/core/)
-[![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Gemini](https://img.shields.io/badge/IA-Google%20Gemini-4285F4?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Swagger](https://img.shields.io/badge/API-OpenAPI%20%2F%20Swagger-85EA2D?logo=swagger&logoColor=black)](#-api-rest)
 ![Status](https://img.shields.io/badge/status-em%20desenvolvimento-orange)
@@ -47,9 +47,11 @@ Depois de publicar no GitHub, troque OWNER/REPO e descomente:
 - [Perfis e permissões](#-perfis-e-permissões)
 - [Telas do sistema](#-telas-do-sistema)
 - [API REST](#-api-rest)
+- [Integração com sistema acadêmico (CSV e LTI 1.3)](#-integração-com-sistema-acadêmico-csv-e-lti-13)
 - [Modelo de dados](#-modelo-de-dados)
 - [Geração de questões com IA](#-geração-de-questões-com-ia)
 - [Segurança e LGPD](#-segurança-e-lgpd)
+- [Acessibilidade (WCAG 2.1 AA)](#-acessibilidade-wcag-21-aa)
 - [Qualidade e testes](#-qualidade-e-testes)
 - [Decisões de arquitetura](#-decisões-de-arquitetura)
 - [Roadmap](#-roadmap)
@@ -84,6 +86,8 @@ O projeto nasceu como base de gestão acadêmica e evoluiu para uma plataforma d
 - Notas por matrícula e disciplina, com média geral e por disciplina.
 - Cadastro público de conta; a pessoa só ganha acesso de aluno quando alguém da docência atribui o perfil.
 - Painel de gestão com indicadores e atalhos.
+- **Importação de alunos por CSV** (tela e API) e **LTI 1.3** com o Moodle — veja [Integração](#-integração-com-sistema-acadêmico-csv-e-lti-13).
+- **CPF e telefone cifrados** no banco e **mascarados** na interface e na API.
 
 ### Instituição, prédios e lotação
 - Cadastro da instituição e das **unidades** (prédios), com sigla e tipo (campus ou polo); regras de nome, sigla e CNPJ únicos.
@@ -98,6 +102,7 @@ O projeto nasceu como base de gestão acadêmica e evoluiu para uma plataforma d
 - **Aplicar / encerrar**: libera a avaliação para os alunos em `/praticar`.
 - **Compartilhar**: copia o link `/praticar?codigo=…` para os alunos.
 - Gabarito visível apenas para a equipe.
+- **Impressão (papel ou PDF):** botão de impressora no cartão abre `/avaliacoes/{id}/imprimir`, em A4, com **logotipo e nome da instituição**, campos de nome/turma/data/nota, questões que não se partem entre páginas, **folha de respostas** e **versão do professor com gabarito** (opcionais).
 
 ### Banco de questões e IA
 - Questões de múltipla escolha (5 alternativas) com assunto, dificuldade e explicação.
@@ -140,7 +145,7 @@ flowchart TB
         DB[("EF Core 8<br/>AppDbContext")]
     end
 
-    SQL[("SQLite<br/>eduassess.db")]
+    SQL[("PostgreSQL")]
     FS[["Armazenamento local<br/>App_Data/uploads"]]
     GEM{{"Google Gemini API<br/>(geração de questões)"}}
 
@@ -166,7 +171,7 @@ sequenceDiagram
     participant A as Autenticação (Cookie ou JWT)
     participant P as Políticas de autorização
     participant S as Serviço / Rota
-    participant D as EF Core + SQLite
+    participant D as EF Core + PostgreSQL
 
     U->>H: Requisição (painel ou API)
     H->>H: Rate limiting (login e cadastro)
@@ -227,7 +232,8 @@ stateDiagram-v2
 | Plataforma | .NET 8 · ASP.NET Core 8 · C# 12 (nullable habilitado) |
 | Interface | Blazor Server (componentes Razor) · CSS próprio (design tokens, sem framework) |
 | API | Minimal APIs com `MapGroup` · Swashbuckle (OpenAPI/Swagger) |
-| Dados | Entity Framework Core 8 · SQLite · migrations versionadas |
+| Dados | Entity Framework Core 8 · PostgreSQL (Npgsql) · migrations versionadas · CPF e telefone cifrados em repouso (AES-256-GCM) |
+| Integração | Importação de alunos por CSV · LTI 1.3 (Moodle) |
 | Autenticação | Cookie `HttpOnly` (painel) + JWT Bearer (API) · BCrypt.Net-Next |
 | Validação | MiniValidation (DataAnnotations em DTOs) |
 | Imagens | SixLabors.ImageSharp (recompressão para WebP) |
@@ -253,6 +259,8 @@ EduAssess/
     │   ├── DTOs/                     # contratos de entrada e saída da API
     │   ├── Interfaces/               # abstrações dos serviços
     │   ├── Routes/                   # endpoints Minimal API por recurso
+    │   ├── Lti/                      # LTI 1.3: validação do lançamento, opções e chave pública
+    │   ├── Security/                 # criptografia de CPF/telefone (PiiCrypto), chaves e máscaras
     │   └── Services/                 # regras de negócio (inclui IaQuestaoService e TokenService)
     ├── Components/
     │   ├── Layout/                   # layouts (app, autenticação, público)
@@ -291,7 +299,7 @@ dotnet run --project .\EduAssess\EduAssess.csproj --launch-profile "Front + API 
 
 Abra <http://localhost:5062>. A raiz abre **direto na tela de login**.
 
-Na **primeira execução em Desenvolvimento**, o sistema cria sozinho o banco (`EduAssess/eduassess.db`), aplica as migrations, cria um administrador e carrega dados de demonstração (cursos, disciplinas, turmas, questões e avaliações de exemplo).
+Na **primeira execução em Desenvolvimento**, o sistema aplica as migrations no PostgreSQL configurado em `ConnectionStrings:DefaultConnection` (o banco precisa existir), gera as chaves de criptografia de desenvolvimento em `App_Data/dev-pii-keys.json`, cria um administrador e carrega dados de demonstração (cursos, disciplinas, turmas, questões e avaliações de exemplo).
 
 #### Contas de demonstração
 
@@ -327,7 +335,8 @@ Para não criar os dados de demonstração: `"Seed": { "DemoData": false }` em `
 
 - **Banco novo:** o esquema é criado a partir do modelo atual e as migrations são marcadas como aplicadas.
 - **Banco existente:** as migrations pendentes são aplicadas automaticamente ao iniciar.
-- **Recomeçar do zero (apenas desenvolvimento):** apague `eduassess.db` (e os arquivos `-shm` / `-wal`).
+- **Recomeçar do zero (apenas desenvolvimento):** apague o banco (`DROP DATABASE eduassess;` e crie de novo). Se apagar também `App_Data/dev-pii-keys.json`, os CPF/telefones antigos ficam ilegíveis, então apague os dois juntos.
+- **Dados pessoais cifrados:** na primeira execução depois da migration `AddPiiBlindIndex`, o `DatabaseInitializer` cifra CPF e telefone que ainda estejam em texto puro e preenche o índice do CPF. É seguro rodar várias vezes.
 
 ```powershell
 # Comandos úteis do EF Core
@@ -341,7 +350,12 @@ dotnet ef database update --project .\EduAssess
 
 | Chave | Obrigatória | Descrição |
 |---|---|---|
-| `ConnectionStrings:DefaultConnection` | Sim | Cadeia do banco (padrão: `Data Source=eduassess.db`). |
+| `ConnectionStrings:DefaultConnection` | Sim | Cadeia do PostgreSQL. **Em produção, nunca use a senha do `appsettings.json`**: defina por variável de ambiente (`ConnectionStrings__DefaultConnection`) ou cofre. |
+| `Pii:EncryptionKey` | **Sim, em produção** | Chave AES-256 (base64 de 32 bytes: `openssl rand -base64 32`) que cifra CPF e telefone. Em desenvolvimento é gerada em `App_Data/dev-pii-keys.json`. **Perder esta chave = perder os dados.** |
+| `Pii:IndexKey` | **Sim, em produção** | Chave (base64 de 32 bytes) do índice cego do CPF ("esse CPF já existe?"). **Nunca troque** depois de gravar dados. |
+| `Pii:PreviousEncryptionKeys` | Só ao girar a chave | Chaves antigas, separadas por vírgula. Coloque a nova em `Pii:EncryptionKey`; no próximo início os dados são regravados com ela. |
+| `Import:ValidateCpfDigits` | Não | `false` desliga a conferência dos dígitos do CPF na importação CSV (padrão: ligada). |
+| `Lti:Enabled` · `Lti:BaseUrl` · `Lti:PrivateKeyPem` · `Lti:Platforms` | Só para usar LTI | Integração com Moodle (veja [Integração](#-integração-com-sistema-acadêmico-csv-e-lti-13)). Desligada por padrão. |
 | `JwtSettings:Secret` | **Sim, em produção** | Segredo do JWT com **mínimo de 32 bytes**. Em desenvolvimento é gerado em `App_Data/dev-jwt-secret.txt`. |
 | `BootstrapAdmin:Email` / `BootstrapAdmin:Password` | Primeiro acesso em produção | Cria o primeiro administrador (senha com no mínimo 12 caracteres). |
 | `Gemini:ApiKey` | Para usar a IA | Chave do Google AI Studio. **Nunca** coloque em `appsettings.json`. |
@@ -455,10 +469,12 @@ Como usar e testar:
 | `/painel` | Admin · Gestor | Visão geral da gestão com indicadores (os demais perfis são redirecionados ao próprio painel). |
 | `/instituicao` | Admin · Gestor | **Instituição e unidades**: dados da faculdade, cartões dos prédios (com contagem por papel), perfil de Medicina e lotação das pessoas. |
 | `/cursos` · `/disciplinas` · `/turmas` · `/matriculas` | Gestão | Cadastros acadêmicos. |
-| `/equipe` · `/alunos` | Gestão · docência | Equipe e atribuição de perfil de aluno. |
+| `/equipe` · `/alunos` | Gestão · docência | Equipe e atribuição de perfil de aluno (telefone mascarado). |
+| `/alunos/importar` | Admin · Gestor | Importação de alunos por CSV, com conferência antes de gravar. |
 | `/contatos` | Gestão | Solicitações de contato (legado do antigo site institucional). |
 | `/notas` | Docência | Lançamento e consulta de notas. |
 | `/avaliacoes` | Docência | Cartões de provas e simulados; janela de montagem de questões. |
+| `/avaliacoes/{id}/imprimir` | Docência | Versão para impressão/PDF com logotipo, folha de respostas e gabarito opcionais. |
 | `/banco-questoes` | Docência | Criação de questões (IA ou manual), filtros e exclusão. |
 | `/professor` | Professor | Painel do professor. |
 | `/aluno` | Aluno | Painel do aluno. |
@@ -640,6 +656,57 @@ Content-Type: application/json
 
 > As telas de **avaliações** usam serviços internos do painel (`AvaliacaoWebService`) e ainda não têm rotas REST públicas. Veja o [Roadmap](#-roadmap).
 
+**Importação e LTI** (detalhes em [Integração](#-integração-com-sistema-acadêmico-csv-e-lti-13)): `POST /importacao/alunos` (Gestão; CSV no corpo) · `GET /lti/config` · `GET /lti/jwks` · `GET|POST /lti/login` · `POST /lti/launch` (as rotas `/lti/*` respondem 404 com `Lti:Enabled=false`).
+
+> **Mascaramento:** `GET /auth/users` e as respostas de usuário devolvem CPF e telefone **mascarados** (`***.***.***-01`, `(85) *****-4321`).
+
+---
+
+## 🔗 Integração com sistema acadêmico (CSV e LTI 1.3)
+
+Duas formas complementares de ligar o EduAssess ao sistema da faculdade. Use **as duas juntas**: o CSV cria as contas; o LTI deixa o aluno abrir o EduAssess de dentro do Moodle sem digitar senha.
+
+### Importação de alunos por CSV
+
+- **Painel:** `Alunos → Importar CSV` (`/alunos/importar`, Admin e Gestor). Duas etapas: **Conferir planilha** (nada é gravado; relatório linha a linha) e **Importar**.
+- **API:** `POST /importacao/alunos?instituicaoId={guid}[&unidadeId={guid}][&confirmar=true]`, corpo `text/csv`. Sem `confirmar=true` é só conferência. Com erros nas linhas devolve `422` e **nada** é gravado (tudo ou nada).
+- **Colunas** (cabeçalho na 1ª linha; separador `;`, `,` ou tab; UTF-8 ou Windows-1252): `nome`, `email`, `cpf`, `telefone`, `data_nascimento` (`dd/mm/aaaa` ou `aaaa-mm-dd`) e, opcional, `unidade` (sigla ou nome do prédio). Modelo para baixar em `/ui/modelo-importacao-alunos.csv`.
+- **Limites:** 1 MB e 1000 alunos por arquivo.
+- **Regras:** conta nova nasce como **Aluno** na instituição em uso; e-mail já existente sem perfil é promovido a aluno; aluno existente só ganha o vínculo; e-mail de equipe (professor, gestor, admin) **não é alterado** (a linha vira erro); CPF de outra conta, CPF/e-mail repetido na planilha e CPF com dígitos verificadores inválidos viram erro (`Import:ValidateCpfDigits=false` desliga só esta última conferência).
+- **Senhas:** ninguém recebe senha por planilha. Cada conta importada recebe o hash de uma senha aleatória que **ninguém conhece**; o aluno cria a dele em **Esqueci minha senha** (e-mail + telefone cadastrados).
+
+### LTI 1.3 (Moodle e outras plataformas)
+
+O EduAssess é a **ferramenta** (*tool*); o Moodle é a **plataforma**. Com o LTI o aluno ou professor clica na atividade no Moodle e cai direto no EduAssess, já autenticado.
+
+1. **Ligue** e registre o Moodle no `appsettings` (ou variáveis `Lti__...`):
+
+```json
+"Lti": {
+  "Enabled": true,
+  "BaseUrl": "https://avaliacoes.faculdade.edu.br",
+  "Platforms": [{
+    "Name": "Moodle da Faculdade",
+    "Issuer": "https://moodle.faculdade.edu.br",
+    "ClientId": "<client id gerado pelo Moodle>",
+    "AuthEndpoint": "https://moodle.faculdade.edu.br/mod/lti/auth.php",
+    "JwksUri": "https://moodle.faculdade.edu.br/mod/lti/certs.php",
+    "DeploymentIds": ["1"]
+  }]
+}
+```
+
+   Em produção defina também `Lti:PrivateKeyPem` (chave RSA; `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`).
+2. **No Moodle** (*Administração → Plugins → Atividades → Ferramenta externa → Gerenciar ferramentas → configurar manualmente*), cole os valores de `GET /lti/config`: *Tool URL*, *Initiate login URL* (`/lti/login`), *Redirection URI* (`/lti/launch`) e *Public keyset* (`/lti/jwks`). Ative **compartilhar e-mail** e deixe o *container* de lançamento em **nova janela** (cookies de terceiros costumam ser bloqueados dentro de *iframe*).
+3. Copie `client_id`, `deployment_id` e as URLs do Moodle de volta para a seção `Lti:Platforms`.
+4. **Link direto:** uma atividade do Moodle pode apontar para `https://.../praticar?codigo=PSI-26-10-9GN`; depois do login o aluno vai direto para ela (só aceita o mesmo host).
+
+**O que é validado em cada lançamento:** `state` de uso único (10 min), assinatura RS256 com as chaves do Moodle (JWKS em cache de 1 h), emissor, audiência (`client_id`), validade, `nonce`, versão `1.3.0`, tipo `LtiResourceLinkRequest` e `deployment_id` autorizado. Rotas só em HTTPS (HTTP apenas em Desenvolvimento).
+
+**Decisões de segurança:** a pessoa é casada **pelo e-mail** com uma conta já existente (o Moodle não envia CPF nem telefone; não há criação automática). Por LTI entram **apenas Aluno e Professor**; Gestor e Admin sempre usam senha. Todo lançamento, aceito ou recusado, vai para a auditoria. Com vários servidores, troque o `IMemoryCache` do `LtiService` por cache distribuído.
+
+> **Fora desta versão:** devolução de notas ao Moodle (AGS), lista de turma (NRPS) e *Deep Linking*. A chave pública já é publicada para esses serviços.
+
 ---
 
 ## 🗄 Modelo de dados
@@ -808,6 +875,11 @@ sequenceDiagram
 | **Uploads de imagem** | Limite de 8 MB, formato conferido pelo **conteúdo** (JPG, PNG, WebP, GIF), limite de pixels contra imagens "bomba", recompressão para WebP, remoção de metadados (EXIF/GPS) e **original descartado**. |
 | **Arquivos** | Fotos servidas por rota autenticada, fora de pastas públicas. |
 | **Transporte** | Redirecionamento HTTPS e HSTS. |
+| **Dados pessoais em repouso** | **CPF e telefone cifrados** com AES-256-GCM antes de chegar ao banco (nonce aleatório por gravação, detecção de adulteração, chaves em `Pii:*` fora do banco e **rotação** com `Pii:PreviousEncryptionKeys`). Unicidade do CPF por **índice cego** (HMAC-SHA256), sem guardar o CPF em claro. |
+| **Mascaramento** | CPF e telefone aparecem mascarados nas listas, na tela *Minha conta* e na API; o valor inteiro só circula dentro do servidor. |
+| **Auditoria** | Trilha **imutável** de acessos e alterações (gatilhos no PostgreSQL bloqueiam `UPDATE`/`DELETE`/`TRUNCATE` dos registros); o índice do CPF e valores sensíveis não vão para o registro. |
+| **SSO (LTI 1.3)** | Validação completa do `id_token` (RS256, `iss`, `aud`, `exp`, `nonce`, `deployment_id`), `state` de uso único, só HTTPS, só Aluno/Professor por LTI. |
+| **Acessibilidade** | Ajustes WCAG 2.1 AA (veja [Acessibilidade](#-acessibilidade-wcag-21-aa)). |
 | **IA** | Nenhum dado de aluno enviado ao provedor; revisão humana antes de gravar. |
 
 ### Dados pessoais tratados
@@ -818,10 +890,10 @@ Nome, e-mail, CPF, telefone, data de nascimento, foto de perfil, matrículas e n
 
 | Prioridade | Item |
 |---|---|
-| 🔴 Alta | Trocar SQLite por banco gerenciado (PostgreSQL/SQL Server) com criptografia em repouso e backups testados. |
-| 🔴 Alta | Criptografar **CPF e telefone** em nível de aplicação (hoje ficam em texto no banco) e mascará-los na tela. |
+| 🔴 Alta | Criptografia do **volume/banco** (TDE, disco cifrado ou serviço gerenciado) e **backups cifrados com restauração testada**. CPF e telefone já são cifrados pela aplicação, mas o restante do banco depende da infraestrutura. |
+| 🔴 Alta | Guardar `Pii:EncryptionKey`/`Pii:IndexKey` em **cofre de segredos** e testar a recuperação (perder a chave = perder CPF e telefone). Remover a senha do PostgreSQL que está no `appsettings.json`. |
 | 🔴 Alta | MFA para equipe e gestão; SSO institucional (OIDC/SAML). |
-| 🔴 Alta | Trilha de **auditoria** (quem viu, alterou ou exportou dado pessoal) e logs sem dados pessoais. |
+| 🟠 Média | Ampliar a auditoria (já cobre acessos e alterações) para **consultas e exportações** de dados pessoais e revisar os logs de aplicação. |
 | 🟠 Média | Funcionalidades de direitos do titular: acesso, correção, exportação e exclusão/anonimização. |
 | 🟠 Média | Política de retenção e descarte, RIPD (para IA, fotos e menores) e plano de resposta a incidentes. |
 | 🟠 Média | Isolamento multi-instituição em todas as tabelas (filtros por instituição) e testes de vazamento. |
@@ -831,6 +903,26 @@ Nome, e-mail, CPF, telefone, data de nascimento, foto de perfil, matrículas e n
 Para reportar uma vulnerabilidade, veja a [**Política de Segurança**](SECURITY.md).
 
 > Este documento descreve o estado técnico do projeto e **não substitui** parecer jurídico. A adequação à LGPD é um programa que envolve contrato (DPA), encarregado, processos e treinamento, além do software.
+
+---
+
+## ♿ Acessibilidade (WCAG 2.1 AA)
+
+Correções aplicadas ao painel (código em `wwwroot/a11y.js`, `wwwroot/css/acessibilidade.css` e nos layouts):
+
+| Critério | O que foi feito |
+|---|---|
+| 1.3.1 Informação e relações | Regiões `<nav>` (menu) e `<main>`; `scope="col"` nos cabeçalhos de tabela; `aria-current="page"` no item ativo do menu; telefone mascarado lido como "telefone com final 4321". |
+| 1.4.1 Uso de cor | Situação da importação e do gabarito sempre com **texto** além da cor; links em texto corrido sublinhados. |
+| 1.4.3 Contraste | O cinza auxiliar (`--faint`) dava 2,8:1; passou para ~5:1 no modo claro. Pares principais (texto, cinza de apoio, branco sobre azul) conferidos acima de 4,5:1. |
+| 2.1.2 / 2.4.3 Teclado e foco | Janelas (*modais*) com foco preso, **Esc** fecha e o foco volta ao botão de origem. |
+| 2.4.1 Contornar blocos | Link **Pular para o conteúdo** (aparece com Tab). |
+| 2.4.3 / 2.4.6 | `FocusOnNavigate` no `<h1>` a cada rota (já existia) e títulos de janela por `aria-labelledby`. |
+| 2.4.7 Foco visível | Contorno de 3 px com contraste nos modos claro e escuro. |
+| 3.3.1 / 4.1.3 Erros | Mensagens de validação com `role="alert"`, `aria-invalid` e ligação ao campo (`aria-describedby`). |
+| Preferências | `prefers-reduced-motion`, `forced-colors` (alto contraste do Windows) e alvos de toque de 44 px em telas de toque. |
+
+**Ainda falta (precisa de pessoas e ferramentas, não só de código):** auditoria manual com NVDA/JAWS/VoiceOver, axe ou Lighthouse em todas as telas, teste de *reflow* a 320 px e de espaçamento de texto (1.4.10 e 1.4.12), alternativas textuais para os gráficos de evolução de notas e revisão dos contrastes dos temas de cada prédio. Não declare conformidade AA antes disso.
 
 ---
 
@@ -855,21 +947,24 @@ Prioridades: testes de integração das rotas e das regras de posse, testes de c
 |---|---|---|
 | **Monólito modular** (painel + API no mesmo processo) | Entrega rápida, uma única implantação, regras de negócio compartilhadas. | Escalar exige balanceamento com sessão fixa (Blazor Server). |
 | **Blazor Server** | Tudo em C#, sem camada JavaScript própria, autenticação por cookie simples. | Uma conexão SignalR por usuário; avaliar Azure SignalR/Redis em escala. |
-| **SQLite** | Zero configuração para desenvolvimento e demonstração. | Não é o destino de produção; trocar o provedor do EF Core. |
+| **PostgreSQL** | Banco de produção desde a migration `PostgreSqlInitial`; triggers garantem a auditoria imutável. | Precisa de um servidor PostgreSQL também em desenvolvimento. |
+| **Cifrar PII na aplicação (não só no banco)** | Protege dump, backup e acesso de DBA; a chave fica fora do banco. | Não dá para filtrar por CPF/telefone no SQL; usa-se índice cego (HMAC). |
 | **Exclusão lógica** | Preserva histórico acadêmico e referências. | Será necessária anonimização/descarte para atender a LGPD. |
 | **IA com prévia obrigatória** | Qualidade e responsabilidade pedagógica ficam com o professor. | Mais um clique, porém sem questões sem revisão no banco. |
 | **Fotos sem banco** | Arquivos nomeados pelo ID do usuário em `App_Data/uploads`, sem coluna nova. | Para vários servidores, migrar para armazenamento de objetos. |
-| **Respostas de prática não gravadas** | Evita nova tabela e dados de desempenho antes da definição de retenção. | Não há histórico de tentativas nem relatórios de desempenho em provas. |
+| **Resultados de prática gravados à parte** | Tabela `ResultadosPratica`, separada das notas oficiais; o aluno escolhe contabilizar ou não. | Ainda não há tentativas das provas aplicadas nem relatórios por turma e por questão. |
 
 ---
 
 ## 🗺 Roadmap
 
 **Segurança e conformidade**
-- [ ] PostgreSQL / SQL Server + criptografia em repouso
-- [ ] Criptografia de CPF e telefone; mascaramento na interface
-- [ ] MFA e SSO (OIDC/SAML)
-- [ ] Trilha de auditoria imutável
+- [x] PostgreSQL (migração concluída: `PostgreSqlInitial`)
+- [x] Criptografia **em repouso** de CPF e telefone (AES-256-GCM na aplicação, índice cego do CPF, rotação de chaves)
+- [ ] Criptografia do volume/banco e backups cifrados com restauração testada (infraestrutura)
+- [x] Mascaramento de CPF e telefone na interface e na API
+- [ ] MFA e SSO institucional (OIDC/SAML) — o SSO via **LTI 1.3** (Moodle) já existe, mas só para Aluno e Professor
+- [x] Trilha de auditoria imutável (acessos e alterações; gatilhos no PostgreSQL)
 - [ ] Direitos do titular (exportar, corrigir, excluir/anonimizar) e política de retenção
 - [ ] Cofre de segredos (Key Vault / Secrets Manager)
 
@@ -877,19 +972,23 @@ Prioridades: testes de integração das rotas e das regras de posse, testes de c
 - [x] Instituição, unidades (prédios), lotação e visual por perfil/prédio/curso
 - [ ] Vincular **cursos** a unidades (hoje o perfil de Medicina é por nome do curso)
 - [ ] Filtrar painéis e relatórios pela unidade da pessoa
-- [ ] Gravar tentativas e resultados das provas; relatórios por turma e por questão
+- [ ] Gravar tentativas e resultados das provas aplicadas; relatórios por turma e por questão *(parcial: os resultados do treino do aluno já ficam em `ResultadosPratica`)*
 - [ ] Rotas REST para avaliações
-- [ ] Importação de alunos (CSV) e integração com sistema acadêmico / LTI 1.3 (Moodle)
+- [x] Importação de alunos por CSV (tela e API)
+- [x] Integração com sistema acadêmico via **LTI 1.3** (Moodle): lançamento com login único
+- [ ] LTI avançado: devolver notas ao Moodle (AGS), lista de turma (NRPS) e *Deep Linking*
+- [x] Impressão de provas e simulados (A4/PDF) com logotipo da instituição, folha de respostas e gabarito
 - [ ] Papéis granulares (coordenação por curso e unidade)
 - [ ] Notificações por e-mail
 
 **Engenharia**
 - [x] CI com build, auditoria de dependências, CodeQL e Dependabot
 - [ ] Testes automatizados (integração e componentes) e entrega contínua (CD)
-- [ ] Multi-instituição completo (filtro global por instituição)
+- [ ] Multi-instituição completo (filtro global por instituição) *(parcial: `InstituicaoId` já está nas tabelas acadêmicas e os serviços filtram; falta o filtro global e testes de vazamento)*
 - [ ] Logs estruturados, métricas e *health checks*
 - [ ] Paginação nas listagens e fila para geração de IA com limite por instituição
-- [ ] Acessibilidade WCAG 2.1 AA
+- [x] Acessibilidade WCAG 2.1 AA — correções aplicadas (veja [Acessibilidade](#-acessibilidade-wcag-21-aa))
+- [ ] Auditoria de acessibilidade com leitor de tela (NVDA/VoiceOver) e axe/Lighthouse, e teste de *reflow* a 320 px
 
 ---
 

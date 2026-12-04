@@ -1,3 +1,4 @@
+using EduAssess.Application.Security;
 using EduAssess.Data.Audit;
 using EduAssess.Models;
 using EduAssess.Models.Global;
@@ -167,6 +168,19 @@ namespace EduAssess.Data
                 e.HasIndex(x => new { x.ProfessorResponsavelId, x.OcorridoEm });
                 e.HasIndex(x => x.AtorId);
                 e.HasIndex(x => new { x.Categoria, x.OcorridoEm });
+            });
+
+            // NOVO (criptografia em repouso): CPF e telefone viram texto cifrado (AES-256-GCM) no banco e voltam a ser texto
+            // normal ao serem lidos. O conversor só roda dentro do EF: o resto do código nem percebe. Dados antigos em texto
+            // puro continuam legíveis (PiiCrypto.Decrypt devolve como está) e são cifrados na inicialização.
+            // ATENÇÃO: por ser cifrado com nonce aleatório, NÃO use "Where(u => u.Cpf == x)": use CpfIndice (índice cego).
+            var piiConverter = new ValueConverter<string, string>(v => PiiCrypto.Encrypt(v), v => PiiCrypto.Decrypt(v));
+            modelBuilder.Entity<UserModel>(e =>
+            {
+                e.Property(x => x.Cpf).HasConversion(piiConverter);
+                e.Property(x => x.Telefone).HasConversion(piiConverter);
+                e.Property(x => x.CpfIndice).HasMaxLength(64);
+                e.HasIndex(x => x.CpfIndice);   // não único: bancos antigos podem ter CPF repetido; a regra é aplicada na aplicação
             });
 
             var dateOnlyConverter = new ValueConverter<DateOnly, DateTime>(

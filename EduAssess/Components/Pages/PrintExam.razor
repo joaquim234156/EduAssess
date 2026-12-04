@@ -1,0 +1,152 @@
+@page "/avaliacoes/{Id:guid}/imprimir"
+@using Microsoft.JSInterop
+@using global::EduAssess.Models.Local
+@layout PrintLayout
+@attribute [Authorize(Policy = "Docencia")]
+@inject AvaliacaoWebService Exams
+@inject UiSession Session
+@inject IJSRuntime JS
+
+<PageTitle>@(detail is null ? "Imprimir avaliação" : $"Imprimir — {detail.Card.Title}") | EduAssess</PageTitle>
+
+@* NOVO: impressão de provas e simulados. A página é montada para o papel A4: cabeçalho com o logotipo da instituição,
+   campos para o aluno preencher, questões que não se partem entre páginas, folha de respostas e gabarito opcionais.
+   "Imprimir / Salvar em PDF" abre a janela de impressão do navegador (que também gera PDF). Todo o visual de papel
+   está em wwwroot/css/impressao.css (as regras @media print). *@
+
+@if (error is not null)
+{
+    <div class="print-tools no-print"><div class="alert alert-error" role="alert"><Icon Name="alert" Size="18" /><span>@error</span></div>
+        <a class="btn btn-ghost" href="/avaliacoes"><Icon Name="arrow-left" Size="16" /> Voltar para Avaliações</a></div>
+}
+else if (detail is null)
+{
+    <div class="loading" role="status"><span class="spinner"></span> Montando a prova…</div>
+}
+else
+{
+    var questions = detail.Questions;
+    var brand = Session.EffectiveBrand;
+    var logo = brand is { HasLogo: true } ? brand.ImageUrl : "/img/logo-flf.png";
+    var institution = brand?.Name ?? Session.InstitutionName;
+
+    <section class="print-tools no-print" aria-label="Opções de impressão">
+        <a class="btn btn-ghost" href="/avaliacoes"><Icon Name="arrow-left" Size="16" /> Voltar</a>
+        <div class="print-opts">
+            <label class="check"><input type="checkbox" @bind="withKey" /> Incluir gabarito (versão do professor)</label>
+            <label class="check"><input type="checkbox" @bind="withSheet" /> Incluir folha de respostas</label>
+            <label class="check"><input type="checkbox" @bind="withDetails" /> Mostrar instruções da avaliação</label>
+        </div>
+        <button type="button" class="btn btn-primary" disabled="@(questions.Count == 0)" @onclick="PrintAsync"><Icon Name="file" Size="16" /> Imprimir / Salvar em PDF</button>
+        @if (questions.Count == 0)
+        {
+            <p class="print-hint" role="status">Esta avaliação ainda não tem questões ativas.</p>
+        }
+        else if (withKey)
+        {
+            <p class="print-hint" role="status">Atenção: com o gabarito ligado, esta impressão é só para o professor. Desligue para entregar aos alunos.</p>
+        }
+    </section>
+
+    <article class="sheet" aria-label="Prova para impressão">
+        <header class="sheet-head">
+            <img class="sheet-logo" src="@logo" alt="@institution" />
+            <div class="sheet-title">
+                <small>@institution@(Session.Unit is null ? "" : " · " + Session.Unit.Name)</small>
+                <h1>@detail.Card.Title</h1>
+                <p>@(detail.Card.Type == TipoAvaliacao.Simulado ? "Simulado" : "Prova") · @detail.Card.DisciplineName · Prof(a). @detail.Card.AuthorName</p>
+            </div>
+            <div class="sheet-code"><small>Código</small><strong>@detail.Card.Code</strong></div>
+        </header>
+
+        <div class="sheet-fields">
+            <div class="fld wide"><span>Nome do aluno</span></div>
+            <div class="fld"><span>Turma</span></div>
+            <div class="fld"><span>Data</span></div>
+            <div class="fld"><span>Nota</span></div>
+        </div>
+
+        @if (withDetails && !string.IsNullOrWhiteSpace(detail.Card.Details))
+        {
+            <p class="sheet-instr"><strong>Instruções:</strong> @detail.Card.Details</p>
+        }
+        <p class="sheet-instr">@questions.Count questão(ões) · Marque apenas uma alternativa em cada questão.</p>
+
+        <ol class="pq-list">
+            @foreach (var q in questions)
+            {
+                <li class="pq">
+                    <div class="pq-head"><span class="pq-num">Questão @q.Order</span>@if (!string.IsNullOrWhiteSpace(q.Question.Topic)) { <span class="pq-topic">@q.Question.Topic</span> }</div>
+                    <p class="pq-text">@q.Question.Statement</p>
+                    <ol class="pq-alts" type="A">
+                        @for (var i = 0; i < q.Question.Alternatives.Count; i++)
+                        {
+                            var correct = withKey && i == q.Question.CorrectIndex;
+                            <li class="@(correct ? "right" : null)">
+                                <span class="box" aria-hidden="true">(&nbsp;&nbsp;)</span>
+                                <span class="alt-text">@q.Question.Alternatives[i]@if (correct) { <span class="key-mark"> ✔ correta</span> }</span>
+                            </li>
+                        }
+                    </ol>
+                    @if (withKey && !string.IsNullOrWhiteSpace(q.Question.Explanation))
+                    {
+                        <p class="pq-expl"><strong>Comentário:</strong> @q.Question.Explanation</p>
+                    }
+                </li>
+            }
+        </ol>
+
+        @if (withKey)
+        {
+            <section class="key-box">
+                <h2>Gabarito</h2>
+                <p>@string.Join("  ·  ", questions.Where(x => x.Question.CorrectIndex >= 0).Select(x => $"{x.Order}-{(char)('A' + x.Question.CorrectIndex)}"))</p>
+            </section>
+        }
+
+        @if (withSheet)
+        {
+            <section class="answer-sheet">
+                <h2>Folha de respostas</h2>
+                <p>Preencha completamente o círculo da alternativa escolhida.</p>
+                <table>
+                    <caption class="sr-only">Folha de respostas</caption>
+                    <thead><tr><th scope="col">Questão</th>@for (var a = 0; a < MaxAlternatives(questions); a++) { <th scope="col">@((char)('A' + a))</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var q in questions)
+                        {
+                            <tr><th scope="row">@q.Order</th>
+                                @for (var a = 0; a < MaxAlternatives(questions); a++)
+                                {
+                                    <td><span class="bubble @(withKey && a == q.Question.CorrectIndex ? "filled" : null)"></span></td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        }
+
+        <footer class="sheet-foot">@institution · @detail.Card.Code · impresso em @DateTime.Now.ToString("dd/MM/yyyy HH:mm")@(withKey ? " · VERSÃO DO PROFESSOR (COM GABARITO)" : "")</footer>
+    </article>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private ExamDetail? detail;
+    private string? error;
+    private bool withKey, withSheet = true, withDetails = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        detail = null; error = null;
+        try { detail = await Exams.GetExamAsync(Id); }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException) { error = ex.Message; }
+    }
+
+    private static int MaxAlternatives(List<ExamQuestion> questions) => questions.Count == 0 ? 5 : Math.Clamp(questions.Max(q => q.Question.Alternatives.Count), 2, 8);
+
+    // window.print() é uma função global do navegador, então dá para chamá-la direto pelo JS interop.
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+}

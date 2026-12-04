@@ -1,0 +1,75 @@
+/* ==========================================================================
+   NOVO — impressão de provas e simulados (página /avaliacoes/{id}/imprimir) + botão "Imprimir" do cartão.
+   Na TELA a prova aparece como uma folha branca (sempre clara, mesmo no modo escuro, para o professor ver como sairá).
+   No PAPEL (@media print) somem as ferramentas e valem as regras de A4: margens, quebra de página e cores exatas.
+   ========================================================================== */
+.act.print { color: var(--forest-700); text-decoration: none; }
+.act.print:hover { background: var(--mint-100); }
+
+.print-root { min-height: 100vh; background: #e9eef5; color: #111; padding: 16px; }
+.print-root main:focus { outline: none; }
+.print-tools { max-width: 210mm; margin: 0 auto 14px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  background: #fff; color: #12274d; border: 1px solid #cfe0ee; border-radius: 14px; padding: 12px 16px; }
+.print-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.print-opts .check { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; font-size: .92rem; }
+.print-opts input[type="checkbox"] { width: 20px; height: 20px; }
+.print-hint { flex-basis: 100%; margin: 0; font-size: .88rem; color: #7a4b00; font-weight: 600; }
+
+.sheet { max-width: 210mm; margin: 0 auto; background: #fff; color: #111; padding: 16mm 14mm 20mm; box-shadow: 0 10px 40px -18px rgba(12,29,69,.5);
+  font-family: "Manrope", system-ui, sans-serif; font-size: 11.5pt; line-height: 1.45; }
+.sheet h1, .sheet h2 { font-family: "Fraunces", Georgia, serif; margin: 0; color: #111; }
+
+.sheet-head { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding-bottom: 10px; border-bottom: 3px solid var(--brand-primary, #304296); }
+.sheet-logo { max-height: 18mm; max-width: 46mm; object-fit: contain; }
+.sheet-title small { display: block; font-weight: 700; color: #333; letter-spacing: .04em; text-transform: uppercase; font-size: 8.5pt; }
+.sheet-title h1 { font-size: 17pt; line-height: 1.15; }
+.sheet-title p { margin: 2px 0 0; color: #333; font-size: 10pt; }
+.sheet-code { text-align: right; } .sheet-code small { display: block; font-size: 8pt; color: #333; } .sheet-code strong { font-size: 11pt; letter-spacing: .05em; }
+
+.sheet-fields { display: grid; grid-template-columns: 2fr 1fr 1fr 0.7fr; gap: 10px 14px; margin: 14px 0 10px; }
+.sheet-fields .fld { border-bottom: 1.2px solid #111; min-height: 9mm; display: flex; align-items: flex-end; }
+.sheet-fields .fld span { font-size: 8.5pt; color: #333; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; padding-bottom: 2px; }
+.sheet-instr { margin: 6px 0; font-size: 10pt; color: #222; }
+
+.pq-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 14px; }
+.pq { break-inside: avoid; page-break-inside: avoid; }
+.pq-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 3px; }
+.pq-num { font-weight: 800; }   /* classe própria: ".q-num" já existe em avaliacoes.css (selo quadrado de 30px) e cortava o texto "Questão N" */
+.pq-topic { font-size: 9pt; color: #333; border: 1px solid #999; border-radius: 99px; padding: 0 8px; }
+.pq-text { margin: 0 0 6px; white-space: pre-line; text-align: justify; hyphens: auto; }
+.pq-alts { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.pq-alts li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; }
+.pq-alts li::before { content: counter(alt, upper-alpha) ")"; counter-increment: alt; font-weight: 700; }
+.pq-alts { counter-reset: alt; }
+.pq-alts .box { display: none; }   /* o parêntese "( )" fica só para leitores de tela via aria-hidden; o "A)" já vem do CSS */
+.pq-alts li.right { font-weight: 800; background: #e7f6ec; outline: 1px solid #1a7f4b; border-radius: 4px; padding: 1px 6px; }
+.key-mark { color: #0f5e36; font-weight: 800; white-space: nowrap; }
+.pq-expl { margin: 5px 0 0; font-size: 10pt; color: #222; border-left: 3px solid #999; padding-left: 8px; }
+
+.key-box, .answer-sheet { margin-top: 18px; break-inside: avoid; page-break-inside: avoid; }
+.key-box { border: 1.5px solid #111; border-radius: 6px; padding: 8px 12px; }
+.key-box h2, .answer-sheet h2 { font-size: 13pt; }
+.answer-sheet { break-before: page; page-break-before: always; }
+.answer-sheet table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+.answer-sheet th, .answer-sheet td { border: 1px solid #555; text-align: center; padding: 3px 6px; font-size: 10pt; }
+.bubble { display: inline-block; width: 5mm; height: 5mm; border: 1.3px solid #111; border-radius: 50%; vertical-align: middle; }
+.bubble.filled { background: #111; }
+.sheet-foot { margin-top: 20px; padding-top: 6px; border-top: 1px solid #999; font-size: 8.5pt; color: #333; text-align: center; }
+
+@media print {
+  @page { size: A4; margin: 14mm 12mm 16mm; }
+  html, body, .print-root { background: #fff !important; padding: 0 !important; }
+  .no-print { display: none !important; }
+  .sheet { box-shadow: none; max-width: none; padding: 0; margin: 0; }
+  .sheet, .sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sheet-foot { position: fixed; bottom: 0; left: 0; right: 0; margin: 0; background: #fff; }
+  a { color: inherit; text-decoration: none; }
+}
+
+@media (max-width: 640px) {
+  .print-root { padding: 8px; }
+  .sheet { padding: 12px; }
+  .sheet-head { grid-template-columns: 1fr; }
+  .sheet-code { text-align: left; }
+  .sheet-fields { grid-template-columns: 1fr 1fr; }
+}

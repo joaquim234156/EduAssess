@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
+using EduAssess.Application.Security;
 using EduAssess.Data;
 using EduAssess.Models;
 using EduAssess.Models.Global;
@@ -48,11 +49,14 @@ public sealed class AccountRegistrationService(IDbContextFactory<AppDbContext> d
     {
         EnsureCanAssignStudent(actorRole);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.Users.AsNoTracking()
+        // ALTERADO (mascaramento): quem atribui perfil de aluno vê o telefone mascarado, nunca inteiro. Busca os dados
+        // primeiro e mascara na memória (a máscara não é uma função que o banco conheça).
+        var rows = await db.Users.AsNoTracking()
             .Where(x => x.Ativa && x.Role == UserRole.User)
             .OrderBy(x => x.Name)
-            .Select(x => new PersonRow(x.Id, x.Name, x.Email, x.Telefone))
+            .Select(x => new { x.Id, x.Name, x.Email, x.Telefone })
             .ToListAsync(cancellationToken);
+        return rows.Select(x => new PersonRow(x.Id, x.Name, x.Email, PiiMask.Phone(x.Telefone))).ToList();
     }
 
     // ALTERADO: agora recebe a instituição (e a unidade) em uso. Antes só trocava o perfil para Aluno e NÃO criava
@@ -100,7 +104,10 @@ public sealed class AccountRegistrationService(IDbContextFactory<AppDbContext> d
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (await db.Users.AnyAsync(x => x.Email.ToLower() == normalizedEmail, cancellationToken))
             throw new AccountConflictException("Já existe uma conta com esse e-mail.");
-        if (await db.Users.AnyAsync(x => x.Cpf == cpf, cancellationToken))
+        // ALTERADO (criptografia): o CPF fica cifrado no banco, então não dá mais para comparar "Cpf == cpf".
+        // A comparação é feita pelo índice cego (HMAC do CPF), que é estável.
+        var cpfIndex = PiiCrypto.BlindIndex(cpf);
+        if (await db.Users.AnyAsync(x => x.CpfIndice == cpfIndex, cancellationToken))
             throw new AccountConflictException("Já existe uma conta com esse CPF.");
 
         // NOVO: confere a instituição (e a unidade, se vier) ANTES de criar a conta, para não deixar conta órfã.

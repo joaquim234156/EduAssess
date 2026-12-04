@@ -119,6 +119,8 @@ else
                         <button type="button" class="act add" title="Adicionar questões" aria-label="Adicionar questões" disabled="@(!exam.CanEdit)" @onclick='() => OpenExam(exam, "banco")'><Icon Name="plus" Size="18" /></button>
                         <button type="button" class="act share" title="Copiar link para os alunos" aria-label="Copiar link" @onclick="() => ShareAsync(exam)"><Icon Name="share" Size="18" /></button>
                         <button type="button" class="act view" title="Ver questões" aria-label="Ver questões" @onclick='() => OpenExam(exam, "questoes")'><Icon Name="eye" Size="18" /></button>
+                        @* NOVO: abre a versão para impressão (A4, com logotipo da instituição) numa nova aba. *@
+                        <a class="act print" href="/avaliacoes/@exam.Id/imprimir" target="_blank" rel="noopener" title="Imprimir (PDF ou papel)" aria-label="Imprimir @exam.Title (abre em nova aba)"><Icon Name="file" Size="18" /></a>
                     </div>
                 </article>
             }

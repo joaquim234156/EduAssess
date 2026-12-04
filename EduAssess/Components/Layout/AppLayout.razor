@@ -6,8 +6,12 @@
 
 @* ALTERADO: o elemento raiz agora recebe as classes de tema (perfil + prédio), ex.: "role-professor unit-medicina".
    Todo o visual exclusivo está em temas.css. O fundo fixo em linha foi para o CSS (.shell { background: var(--paper) }). *@
+@* NOVO (acessibilidade WCAG 2.4.1): link "Pular para o conteúdo" — aparece só quando recebe foco pelo teclado (Tab). O clique
+   é tratado em wwwroot/a11y.js (um href="#..." puro iria para a página inicial por causa do <base href="/">). *@
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 <div class="shell @Session.ThemeClass @(menuOpen ? "menu-open" : string.Empty) @(sidebarCollapsed ? "sidebar-collapsed" : string.Empty)" style="@Session.ShellStyle">
-    <aside class="sidebar" id="primary-navigation">
+    @* ALTERADO (acessibilidade): era <aside>; agora é <nav> com nome, para leitores de tela listarem como "navegação". *@
+    <nav class="sidebar" id="primary-navigation" aria-label="Menu principal">
         <Logo Light="@(!UiTheme.LightSidebar(Session.User?.Role))" Compactable="true" Href="@homePath" Brand="Session.EffectiveBrand" />
 
         @* NOVO: selo do prédio (Principal, Medicina, Odontologia) na barra lateral. *@
@@ -100,7 +104,7 @@
                 </form>
             </div>
         }
-    </aside>
+    </nav>
     <button type="button" class="menu-scrim" aria-label="Fechar menu" @onclick="CloseMenu"></button>
 
     <div class="main">
@@ -159,7 +163,8 @@
                 }
             </div>
         </header>
-        <div class="page">@Body</div>
+        @* ALTERADO (acessibilidade): era <div>; <main> é a região principal. tabindex="-1" permite receber o foco pelo link de pular. *@
+        <main class="page" id="conteudo" tabindex="-1">@Body</main>
         <footer class="page-foot">@(Session.EffectiveBrand?.Name ?? "Faculdade Luciano Feijão")@(Session.ThemeKey == "rede" ? "" : " · " + Session.ThemeLabel) · EduAssess</footer>
     </div>
 </div>
