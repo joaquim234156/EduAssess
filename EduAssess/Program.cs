@@ -177,8 +177,15 @@ builder.Services.AddRateLimiter(options =>
 
 // ───────────── Banco de dados ─────────────
 // A fábrica cria contextos curtos (um por operação) para o painel Blazor; a API recebe um contexto por requisição.
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? "Host=localhost;Port=5432;Database=eduassess;Username=postgres;Password=123456789";
+// ALTERADO (segurança): a senha do banco NÃO fica mais no código nem no appsettings.json. Antes havia um valor padrão com
+// senha aqui. Agora a conexão é obrigatória e vem de fora: em desenvolvimento por "dotnet user-secrets", em produção por
+// variável de ambiente (ConnectionStrings__DefaultConnection) ou cofre de segredos.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection não configurada. Em desenvolvimento rode, dentro da pasta EduAssess: " +
+        "dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"Host=localhost;Port=5432;Database=eduassess;Username=postgres;Password=SUA_SENHA\". " +
+        "Em produção use a variável de ambiente ConnectionStrings__DefaultConnection.");
 // ALTERADO: a fábrica agora tem escopo (um por circuito/requisição) para que cada contexto receba o IAuditActorAccessor
 // do próprio circuito, e o interceptor de auditoria saiba QUEM está salvando. Era Singleton.
 builder.Services.AddHttpContextAccessor();

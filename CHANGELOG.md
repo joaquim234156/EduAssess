@@ -22,8 +22,11 @@ Os mesmos comentários estão no código, junto de cada alteração (procure por
 - A auditoria ignora a coluna técnica `CpfIndice`.
 - `Modal`: título ligado por `aria-labelledby`; foco entra, fica preso e volta ao fechar.
 
+### Segurança
+- **Senha do PostgreSQL removida do código:** o `appsettings.json` e o valor padrão no `Program.cs` traziam uma senha. Agora `ConnectionStrings:DefaultConnection` é obrigatória (a aplicação falha com mensagem explicando como configurar). **Ação necessária:** configurar `dotnet user-secrets` no desenvolvimento e trocar a senha antiga do banco, pois ela segue no histórico do Git.
+
 ### Documentação
-- **Roadmap, Segurança e README corrigidos:** PostgreSQL e trilha de auditoria imutável já estavam concluídos e constavam como pendentes; o README ainda descrevia SQLite (selo, diagrama, stack, banco, configuração e decisões). Gravar resultados de prática já existe em `ResultadosPratica` (marcado como parcial); multi-instituição também marcado como parcial.
+- **Roadmap, Segurança e README corrigidos:** a tabela de pendências foi revista (prioridades redefinidas, "cofre de segredos" que aparecia duas vezes unificado, Dependabot retirado por já existir, isolamento multi-instituição promovido a Alta). PostgreSQL e trilha de auditoria imutável já estavam concluídos e constavam como pendentes; o README ainda descrevia SQLite (selo, diagrama, stack, banco, configuração e decisões). Gravar resultados de prática já existe em `ResultadosPratica` (marcado como parcial); multi-instituição também marcado como parcial.
 - Novas seções: *Integração com sistema acadêmico (CSV e LTI 1.3)* e *Acessibilidade (WCAG 2.1 AA)*; chaves `Pii:*`, `Import:*` e `Lti:*` na tabela de configuração.
 - `SECURITY.md`: escopo (LTI, criptografia, importação) e recomendações de chaves, rotação e LTI.
 

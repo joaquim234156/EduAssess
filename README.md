@@ -350,7 +350,7 @@ dotnet ef database update --project .\EduAssess
 
 | Chave | Obrigatória | Descrição |
 |---|---|---|
-| `ConnectionStrings:DefaultConnection` | Sim | Cadeia do PostgreSQL. **Em produção, nunca use a senha do `appsettings.json`**: defina por variável de ambiente (`ConnectionStrings__DefaultConnection`) ou cofre. |
+| `ConnectionStrings:DefaultConnection` | **Sim** | Cadeia do PostgreSQL, **sem valor padrão** (a aplicação não inicia sem ela). Desenvolvimento: `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=eduassess;Username=postgres;Password=SUA_SENHA"`. Produção: variável `ConnectionStrings__DefaultConnection` ou cofre. |
 | `Pii:EncryptionKey` | **Sim, em produção** | Chave AES-256 (base64 de 32 bytes: `openssl rand -base64 32`) que cifra CPF e telefone. Em desenvolvimento é gerada em `App_Data/dev-pii-keys.json`. **Perder esta chave = perder os dados.** |
 | `Pii:IndexKey` | **Sim, em produção** | Chave (base64 de 32 bytes) do índice cego do CPF ("esse CPF já existe?"). **Nunca troque** depois de gravar dados. |
 | `Pii:PreviousEncryptionKeys` | Só ao girar a chave | Chaves antigas, separadas por vírgula. Coloque a nova em `Pii:EncryptionKey`; no próximo início os dados são regravados com ela. |
@@ -888,17 +888,22 @@ Nome, e-mail, CPF, telefone, data de nascimento, foto de perfil, matrículas e n
 
 ### Pendências conhecidas (antes de produção em larga escala)
 
+Prioridade: 🔴 **Alta** = risco de vazamento ou exigência legal que bloqueia publicar; 🟠 **Média** = faz parte do programa de conformidade, mas não bloqueia o início; 🟡 **Normal** = melhoria contínua.
+
 | Prioridade | Item |
 |---|---|
-| 🔴 Alta | Criptografia do **volume/banco** (TDE, disco cifrado ou serviço gerenciado) e **backups cifrados com restauração testada**. CPF e telefone já são cifrados pela aplicação, mas o restante do banco depende da infraestrutura. |
-| 🔴 Alta | Guardar `Pii:EncryptionKey`/`Pii:IndexKey` em **cofre de segredos** e testar a recuperação (perder a chave = perder CPF e telefone). Remover a senha do PostgreSQL que está no `appsettings.json`. |
-| 🔴 Alta | MFA para equipe e gestão; SSO institucional (OIDC/SAML). |
-| 🟠 Média | Ampliar a auditoria (já cobre acessos e alterações) para **consultas e exportações** de dados pessoais e revisar os logs de aplicação. |
-| 🟠 Média | Funcionalidades de direitos do titular: acesso, correção, exportação e exclusão/anonimização. |
+| 🔴 Alta | **Trocar a senha antiga do PostgreSQL** em qualquer banco que já a usou: ela esteve versionada no `appsettings.json` e no `Program.cs` (continua no histórico do Git). O código já não a contém: a conexão agora é obrigatória e vem de `user-secrets` (dev) ou `ConnectionStrings__DefaultConnection` (produção). |
+| 🔴 Alta | **Cofre de segredos** (Key Vault, Secrets Manager etc.) para `JwtSettings:Secret`, `Pii:EncryptionKey`, `Pii:IndexKey`, a conexão do banco e a chave da IA, com **recuperação testada** (perder a chave de criptografia = perder CPF e telefone). |
+| 🔴 Alta | Criptografia do **volume/banco** (TDE, disco cifrado ou serviço gerenciado) e **backups cifrados com restauração testada**. CPF e telefone já são cifrados pela aplicação; o resto do banco depende da infraestrutura. |
+| 🔴 Alta | **MFA** para equipe e gestão e **SSO institucional** (OIDC/SAML). O LTI 1.3 cobre só Aluno e Professor. |
+| 🔴 Alta | **Isolamento multi-instituição**: filtro global por instituição e testes de vazamento. Obrigatório antes de hospedar mais de uma instituição no mesmo banco. |
+| 🟠 Média | **Direitos do titular**: acesso, correção, exportação e exclusão/anonimização (hoje manuais). |
+| 🟠 Média | Ampliar a auditoria (já cobre acessos e alterações) para **consultas e exportações** de dados pessoais e revisar os logs da aplicação para não conterem dados pessoais. |
 | 🟠 Média | Política de retenção e descarte, RIPD (para IA, fotos e menores) e plano de resposta a incidentes. |
-| 🟠 Média | Isolamento multi-instituição em todas as tabelas (filtros por instituição) e testes de vazamento. |
-| 🟠 Média | Atualizar `SixLabors.ImageSharp` (avisos de vulnerabilidade no build) e automatizar a varredura de dependências (Dependabot). |
-| 🟡 Normal | Pentest independente e cofre de segredos em produção. |
+| 🟠 Média | `SixLabors.ImageSharp`: conferir se os avisos NU1902/NU1903 ainda aparecem no `dotnet build` com a versão atual e atualizar se aparecerem. |
+| 🟡 Normal | Pentest independente. |
+
+> Itens retirados desta lista por já estarem resolvidos: varredura automática de dependências (o **Dependabot** e a auditoria no CI já existem), trilha de auditoria imutável, PostgreSQL, criptografia e mascaramento de CPF e telefone. O item "cofre de segredos" aparecia duas vezes (Alta e Normal) e foi unificado em **Alta**.
 
 Para reportar uma vulnerabilidade, veja a [**Política de Segurança**](SECURITY.md).
 
