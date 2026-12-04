@@ -19,7 +19,7 @@ public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
     public static readonly AuditSaveChangesInterceptor Instance = new();
 
     private static readonly HashSet<string> StatusProps = new() { "Ativa", "Ativo", "Status", "Role", "Papel", "Contabilizar" };
-    private static readonly HashSet<string> IgnoredProps = new() { "AtualizadaEm", "AtualizadoEm", "DesvinculoEm", "VinculadoEm" };
+    private static readonly HashSet<string> IgnoredProps = new() { "AtualizadaEm", "AtualizadoEm", "DesvinculoEm", "VinculadoEm", "CpfIndice" };
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {

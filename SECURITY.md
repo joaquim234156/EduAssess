@@ -48,7 +48,9 @@ Mantemos você informado do andamento e, se desejar, damos o **crédito** pela d
 **Dentro do escopo**
 
 - Autenticação e sessão (login, cookie, JWT) e controle de acesso: acesso a dados de outros usuários ou instituições, elevação de privilégio entre perfis (`Admin`, `Gestor`, `Professor`, `Aluno`, `User`).
-- Rotas da API (`/auth`, `/cursos`, `/turmas`, `/disciplina`, `/matricula`, `/notas`, `/questoes`) e telas do painel.
+- Rotas da API (`/auth`, `/cursos`, `/turmas`, `/disciplina`, `/matricula`, `/notas`, `/questoes`, `/importacao`) e telas do painel.
+- Integração **LTI 1.3** (`/lti/login`, `/lti/launch`): falsificação de `id_token`, reutilização de `state`/`nonce`, contornar a validação de `deployment_id`, entrar como Gestor/Admin por LTI e redirecionamento aberto.
+- Criptografia de dados pessoais: vazamento de CPF/telefone em texto claro (respostas, logs, auditoria), fraquezas na cifra, no índice cego ou na rotação de chaves.
 - Upload e entrega de fotos de perfil.
 - Injeção de comandos ou consultas, XSS, CSRF, exposição de segredos, vazamento de dados pessoais.
 - Geração de questões por IA: injeção de instruções (*prompt injection*) que vaze dados ou mude o comportamento do sistema.
@@ -76,12 +78,19 @@ Se a falha tiver exposto **dados pessoais reais**, o fato deve ser comunicado im
 ## Recomendações para quem opera a plataforma
 
 - Defina `JwtSettings:Secret` (mínimo de 32 bytes) por variável de ambiente ou cofre de segredos e **gire-o** periodicamente.
+- Defina `Pii:EncryptionKey` e `Pii:IndexKey` (base64 de 32 bytes aleatórios cada: `openssl rand -base64 32`) fora do repositório, em cofre de segredos. Sem elas a aplicação **não inicia em produção**. Guarde uma cópia segura: **perder a chave torna CPF e telefone irrecuperáveis**.
+- **Rotação da chave de criptografia:** coloque a nova em `Pii:EncryptionKey` e a antiga em `Pii:PreviousEncryptionKeys` (separadas por vírgula); no próximo início os dados são regravados. Só remova a antiga depois disso. **Nunca troque `Pii:IndexKey`** (ela mantém a unicidade do CPF).
+- Se uma chave vazar, gire-a imediatamente e trate como incidente (comunicação à controladora e à ANPD quando houver risco, conforme a LGPD).
+- A criptografia da aplicação protege CPF e telefone, **não o resto do banco**: use também disco/volume ou banco gerenciado com criptografia em repouso e backups cifrados.
+- **LTI 1.3:** mantenha `Lti:Enabled=false` se não usar. Se usar, registre só plataformas confiáveis em `Lti:Platforms` (com `DeploymentIds`), publique o EduAssess em HTTPS, defina `Lti:PrivateKeyPem` e, com mais de um servidor, use cache distribuído para `state`/`nonce`. Por LTI só entram Aluno e Professor.
+- **Importação por CSV:** só Admin e Gestor da instituição. Conferir o relatório antes de importar; ninguém recebe senha pela planilha (cada aluno define a sua em "Esqueci minha senha").
+- Remova a senha do PostgreSQL do `appsettings.json` (hoje há uma senha de desenvolvimento versionada) e use variável de ambiente ou cofre.
 - Nunca versione `appsettings` com segredos, `*.db` ou `App_Data/` (o CI bloqueia isso).
 - Use HTTPS em todo o tráfego e mantenha o HSTS ativo.
 - Mantenha as dependências atualizadas (o Dependabot e o CI alertam sobre pacotes vulneráveis).
 - Faça cópias de segurança criptografadas do banco e teste a restauração.
-- Em produção, prefira banco gerenciado com criptografia em repouso (consulte o *Roadmap* do README).
+- Em produção, use banco gerenciado (o projeto já usa PostgreSQL) com criptografia em repouso (consulte o *Roadmap* do README).
 
 ---
 
-*Última revisão: 2026.*
+*Última revisão: dezembro de 2026.*

@@ -1,0 +1,42 @@
+/* ==========================================================================
+   NOVO — ajustes de acessibilidade (WCAG 2.1 AA). Carregado por último para valer sobre os demais.
+   ========================================================================== */
+
+/* 1.4.3 Contraste: o cinza "faint" (#8496b0) dava 2,8:1 sobre o fundo claro (mínimo AA = 4,5:1 para texto).
+   O novo valor dá ~5,1:1 no fundo claro. No modo escuro o valor já passava e continua o mesmo. */
+:root { --faint: #586a8a; }
+html[data-theme="dark"] { --faint: #8f9fb5; }
+
+/* 2.4.1 Link "Pular para o conteúdo": invisível até receber foco pelo teclado */
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 10000; padding: 12px 18px; border-radius: 10px; font-weight: 800;
+  background: #0c1d45; color: #fff; text-decoration: none; transform: translateY(-200%); }
+.skip-link:focus { transform: none; outline: 3px solid #ffc857; outline-offset: 2px; }
+
+/* 2.4.7 Foco visível: contorno de 3px com cor de contraste suficiente (≥3:1) sobre claro e escuro */
+:focus-visible { outline: 3px solid #0a3a8c; outline-offset: 2px; }
+html[data-theme="dark"] :focus-visible { outline-color: #ffc857; }
+.btn:focus-visible, .nav-link:focus-visible, .act:focus-visible, a:focus-visible { outline: 3px solid #0a3a8c; outline-offset: 2px; box-shadow: 0 0 0 5px #fff; }
+html[data-theme="dark"] .btn:focus-visible, html[data-theme="dark"] .nav-link:focus-visible,
+html[data-theme="dark"] .act:focus-visible, html[data-theme="dark"] a:focus-visible { outline-color: #ffc857; box-shadow: 0 0 0 5px #101927; }
+.sidebar .nav-link:focus-visible, .sidebar .signout:focus-visible { outline-color: #ffc857; box-shadow: none; }   /* menu lateral é escuro */
+main:focus, main:focus-visible { outline: none; }   /* o foco no <main> vem só do link de pular; não precisa de moldura */
+
+/* 1.4.1 Não depender só da cor: links dentro de texto corrido ficam sublinhados */
+p a:not(.btn), small a:not(.btn), .alert a { text-decoration: underline; text-underline-offset: 2px; }
+
+/* 1.4.4 / 1.4.12 Texto: nada de altura fixa que corte o texto quando a pessoa aumenta a fonte ou o espaçamento */
+.alert, .badge, .count-pill { overflow-wrap: anywhere; }
+
+/* 2.3.3 Movimento: quem pediu menos movimento no sistema não recebe animações nem transições */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Modo de alto contraste do Windows: bordas e foco não podem sumir */
+@media (forced-colors: active) {
+  .btn, .card, .input, .select, .textarea, .badge, .act { border: 1px solid ButtonText; }
+  :focus-visible { outline: 3px solid Highlight; }
+}
+
+/* Alvos de toque confortáveis em telas pequenas (recomendação WCAG 2.5.5, nível AAA, aplicada onde não custa nada) */
+@media (pointer: coarse) { .btn-sm, .act, .modal-x, .theme-toggle { min-width: 44px; min-height: 44px; } }

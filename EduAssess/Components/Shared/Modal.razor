@@ -1,13 +1,18 @@
 @* Janela sobreposta reutilizável. A página dona controla "Open" e fecha quando OnClose é chamado.
    Clicar fora da janela também fecha. *@
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 @if (Open)
 {
     <div class="modal-scrim" @onclick="Close"></div>
-    <div class="modal @(Wide ? "wide" : "")" role="dialog" aria-modal="true" aria-label="@Title">
+    @* ALTERADO (acessibilidade WCAG 2.1.2, 2.4.3): o título agora nomeia a janela (aria-labelledby), o foco entra na janela ao abrir,
+       Tab não escapa dela, Esc fecha e, ao fechar, o foco volta para o botão que a abriu. Tudo isso em wwwroot/a11y.js. *@
+    <div class="modal @(Wide ? "wide" : "")" role="dialog" aria-modal="true" aria-labelledby="@titleId" tabindex="-1" @ref="dialog">
         <header class="modal-head">
             <div>
                 @if (!string.IsNullOrWhiteSpace(Eyebrow)) { <small>@Eyebrow</small> }
-                <h2>@Title</h2>
+                <h2 id="@titleId">@Title</h2>
             </div>
             <button type="button" class="modal-x" aria-label="Fechar" @onclick="Close"><Icon Name="x" Size="20" /></button>
         </header>
@@ -28,5 +33,26 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? Footer { get; set; }
 
+    private readonly string titleId = "modal-title-" + Guid.NewGuid().ToString("N")[..8];
+    private ElementReference dialog;
+    private bool wasOpen;
+
     private Task Close() => OnClose.InvokeAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (Open && !wasOpen) await JS.InvokeVoidAsync("eduAssessA11y.openDialog", dialog);
+            else if (!Open && wasOpen) await JS.InvokeVoidAsync("eduAssessA11y.closeDialog");
+        }
+        catch (JSDisconnectedException) { }   // circuito já encerrado: nada a fazer
+        wasOpen = Open;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (!wasOpen) return;
+        try { await JS.InvokeVoidAsync("eduAssessA11y.closeDialog"); } catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException) { }
+    }
 }

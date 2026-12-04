@@ -5,10 +5,17 @@
 @inject UiSession Session
 @inject AcademicService Academic
 @inject AccountRegistrationService Accounts
+@using global::EduAssess.Application.Security
 
 <PageTitle>Alunos | EduAssess</PageTitle>
 
-<PageHeader Eyebrow="Pessoas" Title="Alunos" Subtitle="Contas recém-criadas ficam aguardando um perfil. Atribua o perfil de aluno para liberar o acesso." />
+<PageHeader Eyebrow="Pessoas" Title="Alunos" Subtitle="Contas recém-criadas ficam aguardando um perfil. Atribua o perfil de aluno para liberar o acesso.">
+    @* NOVO: importação em lote por planilha CSV (só Admin e Gestor). *@
+    @if (Session.CanManage)
+    {
+        <a class="btn btn-primary" href="/alunos/importar"><Icon Name="upload" Size="16" /> Importar CSV</a>
+    }
+</PageHeader>
 
 <Feedback Message="@message" IsError="@isError" />
 
@@ -27,14 +34,14 @@
         {
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th></th></tr></thead>
+                    <thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Telefone (mascarado)</th><th scope="col"><span class="sr-only">Ações</span></th></tr></thead>
                     <tbody>
                         @foreach (var person in pending)
                         {
                             <tr>
                                 <td><div class="person"><div class="avatar sm">@UiFormat.Initials(person.Name)</div><strong>@person.Name</strong></div></td>
                                 <td>@person.Email</td>
-                                <td>@person.Phone</td>
+                                <td><span aria-hidden="true">@person.Phone</span><span class="sr-only">@PiiMask.PhoneSpoken(person.Phone)</span></td>
                                 <td><div class="row-actions"><button class="btn btn-primary btn-sm" type="button" @onclick="() => AssignAsync(person)"><Icon Name="cap" Size="16" /> Atribuir como aluno</button></div></td>
                             </tr>
                         }
@@ -58,14 +65,14 @@
         {
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th></tr></thead>
+                    <thead><tr><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Telefone (mascarado)</th></tr></thead>
                     <tbody>
                         @foreach (var person in students)
                         {
                             <tr>
                                 <td><div class="person"><div class="avatar sm">@UiFormat.Initials(person.Name)</div><strong>@person.Name</strong></div></td>
                                 <td>@person.Email</td>
-                                <td>@person.Phone</td>
+                                <td><span aria-hidden="true">@person.Phone</span><span class="sr-only">@PiiMask.PhoneSpoken(person.Phone)</span></td>
                             </tr>
                         }
                     </tbody>

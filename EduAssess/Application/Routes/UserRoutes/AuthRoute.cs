@@ -1,3 +1,4 @@
+using EduAssess.Application.Security;
 using EduAssess.Data;
 using EduAssess.Data.Audit;
 using EduAssess.Models.Global;
@@ -191,8 +192,9 @@ namespace EduAssess.Application.Routes
             route.MapGet("users",
                 async (AppDbContext context) =>
                 {
-                    var users = await context.Users.AsNoTracking().Where(u => u.Ativa).OrderBy(u => u.Name).Select(u => new UserResponseDTO(u.Id, u.Name, u.Email, u.Cpf, u.Telefone, u.DataNascimento, u.Ativa)).ToListAsync();
-                    return Results.Ok(users);
+                    var users = await context.Users.AsNoTracking().Where(u => u.Ativa).OrderBy(u => u.Name).Select(u => new { u.Id, u.Name, u.Email, u.Cpf, u.Telefone, u.DataNascimento, u.Ativa }).ToListAsync();
+                    // ALTERADO (mascaramento): a API nunca devolve CPF/telefone inteiros (ex.: ***.***.***-01 e (85) *****-4321).
+                    return Results.Ok(users.Select(u => new UserResponseDTO(u.Id, u.Name, u.Email, PiiMask.Cpf(u.Cpf), PiiMask.Phone(u.Telefone), u.DataNascimento, u.Ativa)));
                 }
             ).RequireAuthorization("Gestao");
 
@@ -206,7 +208,7 @@ namespace EduAssess.Application.Routes
                     var user = await context.Users.FindAsync([id], cancellationToken);
                     if (user == null || !user.Ativa)
                         return Results.NotFound(new { message = "User not found" });
-                    var userNow = new UserResponseDTO(user.Id, user.Name, user.Email, user.Cpf, user.Telefone, user.DataNascimento, user.Ativa);
+                    var userNow = new UserResponseDTO(user.Id, user.Name, user.Email, PiiMask.Cpf(user.Cpf), PiiMask.Phone(user.Telefone), user.DataNascimento, user.Ativa);   // ALTERADO: mascarado
                     return Results.Ok(userNow);
                 }
             ).RequireAuthorization();

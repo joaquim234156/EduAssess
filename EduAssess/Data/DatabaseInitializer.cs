@@ -1,4 +1,5 @@
 using System.Text;
+using EduAssess.Application.Security;
 using EduAssess.Application.Services;
 using EduAssess.Models;
 using EduAssess.Models.Global;
@@ -28,6 +29,7 @@ public static class DatabaseInitializer
 
         // NOVO: dados iniciais/demonstração não são ação de um usuário, então não entram no histórico de auditoria.
         db.SuppressAudit = true;
+        await EncryptPersonalDataAsync(db, logger);           // NOVO: cifra CPF/telefone já gravados em texto puro e preenche o índice do CPF
         await QuestaoSeloService.GarantirCatalogoAsync(db);   // catálogo de selos (IA, ENADE, ENAMED, ENEM, Vestibular)
 
         await EnsureAdminAsync(db, config, env, logger);
@@ -45,6 +47,48 @@ public static class DatabaseInitializer
         }
 
         await BackfillAcademicInstitutionAsync(db);
+    }
+
+    /// <summary>Linha "crua" da tabela Users, exatamente como está no banco (sem passar pelo conversor de criptografia).</summary>
+    private sealed class RawPiiRow
+    {
+        public Guid Id { get; set; }
+        public string? Cpf { get; set; }
+        public string? Telefone { get; set; }
+        public string? CpfIndice { get; set; }
+    }
+
+    /// <summary>
+    /// NOVO (criptografia em repouso): migra os dados existentes. Procura usuários cujo CPF/telefone ainda estão em texto
+    /// puro (ou foram cifrados com uma chave antiga, depois de uma rotação) ou sem índice do CPF, e os regrava com a
+    /// chave atual. É seguro rodar toda vez: quando não há nada a fazer, só faz uma leitura.
+    /// </summary>
+    private static async Task EncryptPersonalDataAsync(AppDbContext db, ILogger logger)
+    {
+        // Lê CRU (SQL) para enxergar o que realmente está gravado; o EF devolveria já decifrado.
+        var raw = await db.Database
+            .SqlQueryRaw<RawPiiRow>("SELECT \"Id\", \"Cpf\", \"Telefone\", \"CpfIndice\" FROM \"Users\"")
+            .ToListAsync();
+        var pendingIds = raw
+            .Where(r => PiiCrypto.NeedsReencryption(r.Cpf) || PiiCrypto.NeedsReencryption(r.Telefone) || r.CpfIndice is null)
+            .Select(r => r.Id).ToList();
+        if (pendingIds.Count == 0) return;
+
+        foreach (var batch in pendingIds.Chunk(200))
+        {
+            var users = await db.Users.Where(u => batch.Contains(u.Id)).ToListAsync();   // o conversor decifra (ou lê o legado)
+            foreach (var u in users)
+            {
+                var cpf = u.Cpf;
+                u.Cpf = cpf;     // o setter recalcula o índice cego
+                // O EF só regrava o que mudou no objeto; como o valor "em claro" é igual, forçamos a gravação (agora cifrada).
+                db.Entry(u).Property(x => x.Cpf).IsModified = true;
+                db.Entry(u).Property(x => x.Telefone).IsModified = true;
+            }
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+        }
+        logger.LogInformation("Dados pessoais cifrados/atualizados para {Count} usuário(s).", pendingIds.Count);
     }
 
     private static async Task EnsureAdminAsync(AppDbContext db, IConfiguration config, IHostEnvironment env, ILogger logger)

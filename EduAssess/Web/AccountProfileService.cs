@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text;
+using EduAssess.Application.Security;
 using EduAssess.Data;
 using EduAssess.Models;
 using EduAssess.Models.Local;
@@ -18,8 +19,9 @@ public sealed class AccountProfileService(IDbContextFactory<AppDbContext> dbFact
         await using var db = await dbFactory.CreateDbContextAsync();
         var id = me.Id;
         var row = await db.Users.AsNoTracking().Where(u => u.Id == id)
-            .Select(u => new ProfileData(u.Name, u.Email, u.Telefone, u.Role)).FirstAsync();
-        return row;
+            .Select(u => new { u.Name, u.Email, u.Telefone, u.Role }).FirstAsync();
+        // ALTERADO (mascaramento): a tela recebe o telefone MASCARADO, ex.: (85) *****-4321. Para trocar, a pessoa digita o novo.
+        return new ProfileData(row.Name, row.Email, PiiMask.Phone(row.Telefone), row.Role);
     }
 
     public async Task UpdateAsync(string name, string email, string phone)
@@ -33,7 +35,8 @@ public sealed class AccountProfileService(IDbContextFactory<AppDbContext> dbFact
             throw new ArgumentException("O nome deve ter entre 3 e 100 caracteres.");
         if (email.Length > 150 || !new EmailAddressAttribute().IsValid(email))
             throw new ArgumentException("Informe um e-mail válido.");
-        if (phone.Length is < 10 or > 11)
+        // ALTERADO: telefone em branco = manter o atual (a tela só mostra a versão mascarada, então não há o que reenviar).
+        if (phone.Length > 0 && phone.Length is < 10 or > 11)
             throw new ArgumentException("O telefone deve conter 10 ou 11 números.");
 
         await using var db = await dbFactory.CreateDbContextAsync();
@@ -43,7 +46,7 @@ public sealed class AccountProfileService(IDbContextFactory<AppDbContext> dbFact
 
         var user = await db.Users.FirstAsync(u => u.Id == id);
         user.Update(name, email);
-        user.Telefone = phone;
+        if (phone.Length > 0) user.Telefone = phone;
         await db.SaveChangesAsync();
     }
 

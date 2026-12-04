@@ -4,6 +4,7 @@
 @inject AccountProfileService Profile
 @inject UiSession Session
 @inject ImageStorageService Images
+@using global::EduAssess.Application.Security
 
 <PageTitle>Minha conta | Faculdade Luciano Feijão</PageTitle>
 
@@ -69,7 +70,8 @@ else
                 <DataAnnotationsValidator />
                 <div class="field"><label for="a-name">Nome</label><InputText id="a-name" class="input" @bind-Value="profileForm.Name" /><ValidationMessage For="@(() => profileForm.Name)" /></div>
                 <div class="field"><label for="a-email">E-mail</label><InputText id="a-email" class="input" @bind-Value="profileForm.Email" /><ValidationMessage For="@(() => profileForm.Email)" /></div>
-                <div class="field"><label for="a-phone">Telefone</label><InputText id="a-phone" class="input" @bind-Value="profileForm.Phone" inputmode="numeric" /><ValidationMessage For="@(() => profileForm.Phone)" /></div>
+                @* ALTERADO (mascaramento): o telefone atual aparece mascarado; só digite no campo se quiser TROCAR. Em branco = mantém. *@
+                <div class="field"><label for="a-phone">Novo telefone <span class="opt">(opcional)</span></label><InputText id="a-phone" class="input" @bind-Value="profileForm.Phone" inputmode="numeric" autocomplete="tel" aria-describedby="a-phone-help" /><small id="a-phone-help">Telefone atual: <span aria-hidden="true">@loaded.Phone</span><span class="sr-only">@PiiMask.PhoneSpoken(loaded.Phone)</span>. Deixe em branco para mantê-lo.</small><ValidationMessage For="@(() => profileForm.Phone)" /></div>
                 <button class="btn btn-primary" type="submit" disabled="@busy">Salvar dados</button>
             </EditForm>
         </div>
@@ -107,7 +109,7 @@ else
             loaded = await Profile.GetAsync();
             profileForm.Name = loaded.Name;
             profileForm.Email = loaded.Email;
-            profileForm.Phone = loaded.Phone;
+            profileForm.Phone = "";   // o telefone real não vai para a tela (veja AccountProfileService.GetAsync)
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -187,7 +189,7 @@ else
         [EmailAddress(ErrorMessage = "E-mail inválido.")]
         public string Email { get; set; } = "";
 
-        [Required(ErrorMessage = "Informe o telefone.")]
+        // Telefone opcional: a validação (10 ou 11 números) é feita no AccountProfileService.
         public string Phone { get; set; } = "";
     }
 

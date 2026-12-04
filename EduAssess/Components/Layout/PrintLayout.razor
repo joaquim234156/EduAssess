@@ -1,0 +1,12 @@
+@inherits LayoutComponentBase
+@inject UiSession Session
+
+@* NOVO: layout das páginas de impressão. Sem menu lateral nem barra do topo: só o conteúdo, para sair limpo no papel
+   ou no "Salvar como PDF". Recebe as cores da instituição (cabeçalho da prova) pelo mesmo ShellStyle do painel. *@
+<div class="print-root" style="@Session.ShellStyle">
+    <main id="conteudo" tabindex="-1">@Body</main>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync() => await Session.InitializeAsync();
+}

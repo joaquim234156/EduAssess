@@ -1,6 +1,10 @@
 using EduAssess.Application.Interfaces;
+using EduAssess.Application.Lti;
+using EduAssess.Application.Security;
 using EduAssess.Application.Routes;
+using EduAssess.Application.Routes.ImportRoutes;
 using EduAssess.Application.Routes.InstituicaoRoutes;
+using EduAssess.Application.Routes.LtiRoutes;
 using EduAssess.Application.Routes.UnidadeRoutes;
 using EduAssess.Application.Routes.UsuarioInstituicaoRoutes;
 using EduAssess.Application.Services;
@@ -28,6 +32,10 @@ var builder = WebApplication.CreateBuilder(args);
 var bootLogger = LoggerFactory.Create(l => l.AddConsole()).CreateLogger("Startup");
 var jwtSecret = JwtSecretResolver.Resolve(builder.Configuration, builder.Environment, bootLogger);
 builder.Configuration["JwtSettings:Secret"] = jwtSecret;
+
+// NOVO (criptografia em repouso): chaves que protegem CPF e telefone no banco. Produção exige Pii:EncryptionKey e
+// Pii:IndexKey (veja PiiKeyResolver). Precisa rodar ANTES de qualquer acesso ao banco.
+PiiKeyResolver.Resolve(builder.Configuration, builder.Environment, bootLogger);
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -203,6 +211,17 @@ builder.Services.AddScoped<ITurmaService, TurmaService>();
 builder.Services.AddScoped<AuditoriaService>();   // NOVO: histórico de atividades (somente leitura)
 builder.Services.AddScoped<AuditoriaWebService>();
 builder.Services.AddScoped<PracticeResultService>();
+builder.Services.AddScoped<StudentImportService>();   // NOVO: importação de alunos por CSV (tela /alunos/importar e API /importacao/alunos)
+
+// NOVO: integração LTI 1.3 (Moodle). Desligada por padrão (Lti:Enabled = false): nesse caso nada abaixo é criado
+// e as rotas /lti/* respondem 404. Veja a seção Lti do appsettings.json e o README.
+var ltiOptions = builder.Configuration.GetSection("Lti").Get<LtiOptions>() ?? new LtiOptions();
+builder.Services.AddSingleton(ltiOptions);
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient("lti", client => client.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddSingleton<LtiService>();
+if (ltiOptions.Enabled)
+    builder.Services.AddSingleton(sp => LtiKeyStore.Create(ltiOptions, sp.GetRequiredService<IHostEnvironment>(), bootLogger));
 
 // ALTERADO (questões com IA): o IaQuestaoService nunca tinha sido registrado, então qualquer
 // rota que pedisse IIaQuestaoService falharia. AddHttpClient entrega um HttpClient já gerenciado
@@ -306,10 +325,18 @@ app.InstituicaoRoutes();
 app.UnidadeRoutes();
 app.UsuarioInstituicaoRoutes();
 app.AuditoriaRoutes();   // NOVO: GET /auditoria (somente leitura)
+app.ImportRoutes();      // NOVO: POST /importacao/alunos (CSV)
+app.LtiRoutes();         // NOVO: /lti/login, /lti/launch, /lti/jwks, /lti/config (404 se Lti:Enabled = false)
 
 if (appMode != "ApiOnly")
 {
     app.UiAuthRoutes();
+
+    // NOVO: planilha modelo da importação de alunos (só gestão). BOM no início para o Excel abrir os acentos corretamente.
+    app.MapGet("/ui/modelo-importacao-alunos.csv", () =>
+            Results.File(new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(StudentImportService.TemplateCsv())).ToArray(),
+                "text/csv; charset=utf-8", "modelo-importacao-alunos.csv"))
+        .RequireAuthorization("Gestao");
 
     // NOVO: devolve a foto de perfil. Exige login (as fotos não ficam em pasta pública).
     // A URL sempre leva ?v=<versão>, então o navegador pode guardar a imagem "para sempre"
@@ -381,7 +408,7 @@ app.Run();
 static class ApiPaths
 {
     private static readonly string[] Prefixes =
-        ["/auth", "/auditoria", "/cursos", "/turmas", "/matricula", "/disciplina", "/notas", "/questoes", "/instituicoes", "/unidades", "/usuario-instituicao", "/swagger"];
+        ["/auth", "/auditoria", "/importacao", "/cursos", "/turmas", "/matricula", "/disciplina", "/notas", "/questoes", "/instituicoes", "/unidades", "/usuario-instituicao", "/swagger"];
 
     // Só conta como API quando há um subcaminho (ex.: /cursos/list). Os caminhos exatos /cursos, /turmas e /notas
     // são páginas do painel.

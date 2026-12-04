@@ -1,0 +1,152 @@
+@page "/alunos/importar"
+@using global::EduAssess.Models.Local
+@using Microsoft.EntityFrameworkCore
+@layout AppLayout
+@attribute [Authorize(Policy = "Gestao")]
+@inject UiSession Session
+@inject StudentImportService Importer
+
+<PageTitle>Importar alunos | EduAssess</PageTitle>
+
+@* NOVO: tela de importação de alunos por CSV. Duas etapas de propósito: primeiro "Conferir" (nada é gravado e o relatório
+   mostra cada linha), depois "Importar". Toda a regra está no StudentImportService (a mesma usada pela API). *@
+
+<PageHeader Eyebrow="Pessoas" Title="Importar alunos (CSV)" Subtitle="Envie a planilha exportada do sistema acadêmico. Você confere o resultado antes de qualquer coisa ser gravada.">
+    <a class="btn btn-ghost" href="/alunos"><Icon Name="arrow-left" Size="16" /> Voltar para Alunos</a>
+</PageHeader>
+
+<Feedback Message="@message" IsError="@isError" />
+
+<div class="stack">
+    <div class="card">
+        <div class="card-head"><div><h2>1. Escolha a planilha</h2><p>Arquivo .csv de até @UiFormat.Bytes(StudentImportService.MaxBytes) e @StudentImportService.MaxRows alunos.</p></div></div>
+
+        <p>Colunas do cabeçalho: <code>nome</code>, <code>email</code>, <code>cpf</code>, <code>telefone</code>, <code>data_nascimento</code> e, se quiser, <code>unidade</code> (sigla ou nome do prédio).
+            Aceita separador <code>;</code> ou <code>,</code>.
+            <a href="/ui/modelo-importacao-alunos.csv" download>Baixar planilha modelo</a>.</p>
+
+        <div class="field">
+            <label for="csv-file">Arquivo CSV</label>
+            <InputFile id="csv-file" class="input" OnChange="OnFileSelected" accept=".csv,text/csv" aria-describedby="csv-help" />
+            <small id="csv-help">Ninguém recebe senha pela planilha: depois da importação, cada aluno usa "Esqueci minha senha" (e-mail e telefone cadastrados) para criar a dela.</small>
+        </div>
+
+        <div class="row-actions">
+            <button type="button" class="btn btn-primary" disabled="@(file is null || busy)" @onclick="() => RunAsync(false)">
+                <Icon Name="search" Size="16" /> Conferir planilha
+            </button>
+            @if (report is { Committed: false, HasErrors: false, Importable: > 0 })
+            {
+                <button type="button" class="btn btn-accent" disabled="@busy" @onclick="() => RunAsync(true)">
+                    <Icon Name="check" Size="16" /> Importar @report.Importable aluno(s)
+                </button>
+            }
+        </div>
+        @if (busy)
+        {
+            <div class="loading" role="status"><span class="spinner"></span> Processando…</div>
+        }
+    </div>
+
+    @if (report is not null)
+    {
+        <div class="card" aria-live="polite">
+            <div class="card-head">
+                <div>
+                    <h2>@(report.Committed ? "Importação concluída" : "2. Resultado da conferência")</h2>
+                    <p>@report.Total linha(s) lidas · @report.Created nova(s) conta(s) · @report.Linked vinculada(s) · @report.Skipped já existente(s) · @report.Errors com erro</p>
+                </div>
+            </div>
+
+            @if (!report.Committed && report.HasErrors)
+            {
+                <div class="alert alert-error" role="alert"><Icon Name="alert" Size="18" /><span>Corrija as linhas com erro na planilha e envie de novo. A importação só é liberada quando não há erros.</span></div>
+            }
+            @if (report.Committed)
+            {
+                <div class="alert alert-success" role="status"><Icon Name="check-circle" Size="18" /><span>Pronto. Avise os alunos para usarem "Esqueci minha senha" na tela de login.</span></div>
+            }
+
+            <div class="table-wrap">
+                <table>
+                    <caption class="sr-only">Resultado linha a linha da planilha</caption>
+                    <thead><tr><th scope="col">Linha</th><th scope="col">Nome</th><th scope="col">E-mail</th><th scope="col">Situação</th><th scope="col">Detalhe</th></tr></thead>
+                    <tbody>
+                        @foreach (var row in report.Rows)
+                        {
+                            <tr>
+                                <td>@row.Line</td>
+                                <td>@row.Name</td>
+                                <td>@row.Email</td>
+                                @* A situação sempre tem TEXTO além da cor (acessibilidade: cor sozinha não basta). *@
+                                <td><span class="badge @BadgeClass(row.Status)">@StatusLabel(row.Status, report.Committed)</span></td>
+                                <td>@row.Message</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private byte[]? file;
+    private ImportReport? report;
+    private string? message;
+    private bool isError, busy;
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        report = null; message = null; isError = false; file = null;
+        try
+        {
+            if (e.File.Size > StudentImportService.MaxBytes)
+                throw new ArgumentException($"O arquivo passa de {UiFormat.Bytes(StudentImportService.MaxBytes)}.");
+            await using var stream = e.File.OpenReadStream(StudentImportService.MaxBytes);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            file = memory.ToArray();
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException)
+        {
+            message = ex.Message; isError = true;
+        }
+    }
+
+    private async Task RunAsync(bool commit)
+    {
+        if (file is null) return;
+        busy = true; message = null; isError = false;
+        try
+        {
+            await Session.RequireAsync(UserRole.Admin, UserRole.Gestor);
+            var institutionId = Session.InstitutionId
+                ?? throw new InvalidOperationException("Selecione uma instituição antes de importar.");
+            report = await Importer.ImportAsync(institutionId, Session.Unit?.Id, file, commit);
+            if (commit) file = null;   // evita importar a mesma planilha duas vezes sem querer
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or UnauthorizedAccessException or DbUpdateException)
+        {
+            message = ex is DbUpdateException ? "Não foi possível gravar a importação. Nada foi alterado." : ex.Message;
+            isError = true;
+        }
+        finally { busy = false; }
+    }
+
+    private static string BadgeClass(ImportRowStatus s) => s switch
+    {
+        ImportRowStatus.Novo => "badge-green",
+        ImportRowStatus.Vinculado => "badge-blue",
+        ImportRowStatus.Ignorado => "badge-gray",
+        _ => "badge-red"
+    };
+
+    private static string StatusLabel(ImportRowStatus s, bool done) => s switch
+    {
+        ImportRowStatus.Novo => done ? "Criado" : "Novo",
+        ImportRowStatus.Vinculado => done ? "Vinculado" : "Será vinculado",
+        ImportRowStatus.Ignorado => "Já existe",
+        _ => "Erro"
+    };
+}
