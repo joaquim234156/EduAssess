@@ -84,7 +84,11 @@ Se a falha tiver exposto **dados pessoais reais**, o fato deve ser comunicado im
 - A criptografia da aplicação protege CPF e telefone, **não o resto do banco**: use também disco/volume ou banco gerenciado com criptografia em repouso e backups cifrados.
 - **LTI 1.3:** mantenha `Lti:Enabled=false` se não usar. Se usar, registre só plataformas confiáveis em `Lti:Platforms` (com `DeploymentIds`), publique o EduAssess em HTTPS, defina `Lti:PrivateKeyPem` e, com mais de um servidor, use cache distribuído para `state`/`nonce`. Por LTI só entram Aluno e Professor.
 - **Importação por CSV:** só Admin e Gestor da instituição. Conferir o relatório antes de importar; ninguém recebe senha pela planilha (cada aluno define a sua em "Esqueci minha senha").
-- Remova a senha do PostgreSQL do `appsettings.json` (hoje há uma senha de desenvolvimento versionada) e use variável de ambiente ou cofre.
+- **Senha do PostgreSQL:** o código não a contém mais (a conexão é obrigatória e vem de `user-secrets` ou `ConnectionStrings__DefaultConnection`), mas a senha antiga **segue no histórico do Git**: troque-a em qualquer banco que a tenha usado.
+- **Sessão e transporte:** o cookie de sessão é `Secure` fora do Desenvolvimento (`Security:AllowInsecureCookies` só para teste em `http://localhost`); atrás de proxy ligue `Proxy:Enabled` e informe `Proxy:KnownNetworks`/`KnownProxies`; mantenha a pasta `DataProtection:KeysPath` (padrão `<DataPath>/keys`) persistente e **protegida como segredo** (quem a lê pode forjar sessões); o Swagger fica desligado fora do Desenvolvimento.
+- **Segredos em arquivos:** a aplicação lê `/run/secrets` (ou `SECRETS_DIR`); prefira isso a variáveis de ambiente quando o orquestrador oferecer (valores não aparecem em `docker inspect`).
+- **Docker:** siga `DOCKER-INSTALACAO-SEGURA.md` (usuário fora do grupo `docker`, porta do banco nunca publicada, portas em `127.0.0.1` atrás de proxy, socket do Docker nunca montado).
+- **Direitos do titular:** a anonimização e a exportação de dados ficam na auditoria; trate pedidos conforme `docs/LGPD-OPERACAO.md`.
 - Nunca versione `appsettings` com segredos, `*.db` ou `App_Data/` (o CI bloqueia isso).
 - Use HTTPS em todo o tráfego e mantenha o HSTS ativo.
 - Mantenha as dependências atualizadas (o Dependabot e o CI alertam sobre pacotes vulneráveis).

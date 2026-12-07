@@ -1,0 +1,12 @@
+# NOVO — proxy reverso com HTTPS automático (certificado Let's Encrypt) para o EduAssess.
+# Usado por docker-compose.caddy.yml. O domínio vem da variável DOMINIO do arquivo .env.
+{$DOMINIO} {
+	encode zstd gzip
+
+	# Documentação interativa da API não deve ser pública.
+	@swagger path /swagger*
+	respond @swagger 404
+
+	# Caddy já encaminha WebSocket (o painel Blazor usa) e os cabeçalhos X-Forwarded-*.
+	reverse_proxy app:8080
+}

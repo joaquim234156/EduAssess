@@ -36,18 +36,26 @@ public sealed class ImageStorageService
     private readonly string _unitLogoRoot; // logotipos individuais das unidades
     private const int MaxLogoSide = 512;
 
-    public ImageStorageService(IWebHostEnvironment env)
+    public ImageStorageService(IWebHostEnvironment env, IConfiguration config)
     {
-        var localDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(localDataPath))
-            localDataPath = AppContext.BaseDirectory;
+        // ALTERADO (produção): a pasta de dados pode vir de Storage:DataPath (o Program.cs já resolve e grava o valor final;
+        // em um volume Docker use, por exemplo, /data). Sem configurar, continua sendo <LocalApplicationData>/EduAssess,
+        // exatamente como antes, então as fotos já existentes não "somem".
+        var dataRoot = config["Storage:DataPath"];
+        if (string.IsNullOrWhiteSpace(dataRoot))
+        {
+            var localDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(localDataPath))
+                localDataPath = AppContext.BaseDirectory;
+            dataRoot = Path.Combine(localDataPath, "EduAssess");
+        }
 
         // Arquivos fora do ContentRoot não provocam reinício pelo Hot Reload do Visual Studio.
-        _root = Path.Combine(localDataPath, "EduAssess", "uploads", "avatars");
+        _root = Path.Combine(dataRoot, "uploads", "avatars");
         Directory.CreateDirectory(_root);
-        _logoRoot = Path.Combine(localDataPath, "EduAssess", "uploads", "logos");
+        _logoRoot = Path.Combine(dataRoot, "uploads", "logos");
         Directory.CreateDirectory(_logoRoot);
-        _unitLogoRoot = Path.Combine(localDataPath, "EduAssess", "uploads", "unit-logos");
+        _unitLogoRoot = Path.Combine(dataRoot, "uploads", "unit-logos");
         Directory.CreateDirectory(_unitLogoRoot);
 
         var legacyRoot = Path.Combine(env.ContentRootPath, "App_Data", "uploads", "avatars");

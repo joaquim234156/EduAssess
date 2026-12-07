@@ -137,6 +137,8 @@ namespace EduAssess.Application.Services
             AcaoAuditoria.QuestaoRespondida => "Questão respondida",
             AcaoAuditoria.TesteConcluido => "Teste concluído",
             AcaoAuditoria.MaterialVisualizado => "Material visualizado",
+            AcaoAuditoria.Exportacao => "Exportação de dados pessoais",
+            AcaoAuditoria.Anonimizacao => "Anonimização de conta",
             _ => a.ToString()
         };
 

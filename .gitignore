@@ -369,3 +369,6 @@ FodyWeavers.xsd
 # EduAssess: segredos e banco locais
 EduAssess/App_Data/
 *.sqlite*
+
+# NOVO: segredos locais (docker compose)
+.env

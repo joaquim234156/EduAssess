@@ -4,6 +4,7 @@
 @inject AccountProfileService Profile
 @inject UiSession Session
 @inject ImageStorageService Images
+@using EduAssess.Models.Local
 @using global::EduAssess.Application.Security
 
 <PageTitle>Minha conta | Faculdade Luciano Feijão</PageTitle>
@@ -88,9 +89,50 @@ else
             </EditForm>
         </div>
     </div>
+
+    @* NOVO (LGPD, direitos do titular): baixar os próprios dados e anonimizar a conta. As duas ações são rotas HTTP comuns
+       (/ui/conta/...), porque baixar arquivo e encerrar a sessão não dá para fazer de dentro do circuito Blazor. *@
+    <div class="card" id="privacidade" style="margin-top:18px">
+        <div class="card-head"><div><h2>Meus dados e privacidade</h2><p>Direitos previstos na LGPD (art. 18), exercidos por você mesmo.</p></div></div>
+
+        @if (PrivacyMessage is not null)
+        {
+            <div class="alert alert-error" role="alert"><Icon Name="alert" Size="18" /><span>@PrivacyMessage</span></div>
+        }
+
+        <h3>Baixar meus dados</h3>
+        <p>Arquivo JSON com os dados da sua conta, seus vínculos, matrículas, notas e resultados de treino. Guarde-o com cuidado: ele contém dados pessoais.</p>
+        <p><a class="btn btn-ghost" href="/ui/conta/meus-dados.json" download><Icon Name="file" Size="16" /> Baixar meus dados (JSON)</a></p>
+
+        <h3>Anonimizar minha conta</h3>
+        @if (loaded.Role is UserRole.Admin or UserRole.Gestor)
+        {
+            <p>Contas de administração e gestão não podem ser anonimizadas por aqui. Peça a outro administrador.</p>
+        }
+        else
+        {
+            <p>Seu nome, e-mail, CPF, telefone, data de nascimento e foto são apagados e a conta deixa de funcionar. <strong>Não dá para desfazer.</strong>
+                Matrículas e notas continuam no histórico da instituição, sem identificar você, porque ela é obrigada a guardá-las.</p>
+            <form method="post" action="/ui/conta/anonimizar">
+                <div class="field"><label for="an-senha">Sua senha atual</label><input id="an-senha" name="senha" type="password" class="input" autocomplete="current-password" required maxlength="72" /></div>
+                <div class="field"><label for="an-conf">Para confirmar, digite <strong>ANONIMIZAR</strong></label><input id="an-conf" name="confirmacao" type="text" class="input" autocomplete="off" required /></div>
+                <button type="submit" class="btn btn-danger"><Icon Name="trash" Size="16" /> Anonimizar minha conta</button>
+            </form>
+        }
+    </div>
 }
 
 @code {
+    // NOVO: resultado da tentativa de anonimização (a rota POST volta para cá com ?privacidade=codigo).
+    [SupplyParameterFromQuery(Name = "privacidade")] public string? PrivacyCode { get; set; }
+    private string? PrivacyMessage => PrivacyCode switch
+    {
+        "senha" => "Senha incorreta. Nada foi alterado.",
+        "confirmacao" => "Digite ANONIMIZAR (em maiúsculas) para confirmar. Nada foi alterado.",
+        "perfil" => "Esta conta não pode ser anonimizada por aqui. Peça a outro administrador.",
+        _ => null
+    };
+
     private ProfileData? loaded;
     private readonly ProfileForm profileForm = new();
     private readonly PasswordForm passwordForm = new();

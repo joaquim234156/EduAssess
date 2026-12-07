@@ -1,0 +1,27 @@
+# NOVO — adiciona o proxy com HTTPS automático à pilha do docker-compose.yml. NÃO TESTADO: ajuste ao seu ambiente.
+# Uso:  docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d
+# Requisitos: DNS do domínio apontando para o IP do servidor e portas 80/443 liberadas.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO no .env (ex.: avaliacoes.faculdade.edu.br)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data      # guarda os certificados: NÃO apague (limite de emissões do Let's Encrypt)
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

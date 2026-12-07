@@ -1,4 +1,5 @@
-﻿using EduAssess.Application.Security;
+﻿using System.Security.Cryptography;
+using EduAssess.Application.Security;
 using EduAssess.Models.Global;
 using System.Data;
 using System.Globalization;
@@ -122,6 +123,22 @@ namespace EduAssess.Models.Local
 
         public void Disable()
         {
+            Ativa = false;
+        }
+
+        /// <summary>
+        /// NOVO (LGPD, direito de anonimização): apaga os dados que identificam a pessoa (nome, e-mail, CPF, telefone, nascimento)
+        /// e bloqueia o acesso (conta inativa e senha trocada por uma aleatória que ninguém conhece). O registro continua
+        /// existindo, sem identificação, para não quebrar o histórico acadêmico (matrículas e notas) que a instituição precisa guardar.
+        /// </summary>
+        public void Anonymize()
+        {
+            Name = "Usuário anonimizado";
+            Email = $"anonimizado-{Id:N}@eduassess.invalid";
+            Cpf = "";            // CPF vazio também zera o índice cego (BlindIndex de vazio = nulo)
+            Telefone = "";
+            DataNascimento = new DateOnly(1900, 1, 1);
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(36)));
             Ativa = false;
         }
 
