@@ -22,6 +22,22 @@ Os mesmos comentários estão no código, junto de cada alteração (procure por
 - A auditoria ignora a coluna técnica `CpfIndice`.
 - `Modal`: título ligado por `aria-labelledby`; foco entra, fica preso e volta ao fechar.
 
+### Produção e Docker
+- **Swagger** só em Desenvolvimento (`Swagger:Enabled=true` liga em produção). Antes ficava aberto em qualquer ambiente quando `APP_MODE` não era `App`.
+- **Cookie de sessão sempre `Secure`** fora do Desenvolvimento (antes `SameAsRequest`, que saía sem `Secure` atrás de proxy HTTP). `Security:AllowInsecureCookies=true` existe só para testar por `http://localhost`.
+- **Proxy reverso:** `Proxy:Enabled`, `Proxy:KnownProxies` e `Proxy:KnownNetworks` (IP/HTTPS reais do visitante; o limite de login por IP deixa de valer para todos juntos).
+- **Chaves de sessão persistentes** (`DataProtection:KeysPath`, padrão `<DataPath>/keys`): um reinício ou deploy não desloga mais todos.
+- **Pasta de dados configurável** (`Storage:DataPath`) para fotos, logotipos e chaves; o padrão continua `<LocalApplicationData>/EduAssess`.
+- **`GET /health`** (200/503, sem detalhes), isento do redirecionamento HTTPS (que também estava duplicado e foi unificado).
+- **Segredos em arquivos** (`/run/secrets` ou `SECRETS_DIR`): compatível com Docker/Kubernetes secrets e cofres que gravam arquivos.
+- **Docker:** `Dockerfile`, `docker-compose.yml` (aplicação + PostgreSQL, sem porta do banco publicada, `cap_drop: ALL`), `docker-compose.caddy.yml` + `Caddyfile` (HTTPS automático, `/swagger` bloqueado), `.env.example` e `.dockerignore`.
+- Guias: `DOCKER-INSTALACAO-SEGURA.md`, `PRODUCAO-DOCKER.md`, `TUTORIAL-DOCKER.md` e `PRODUCAO.md` atualizado.
+
+### LGPD (direitos do titular)
+- **Baixar meus dados** (`GET /ui/conta/meus-dados.json`) e **Anonimizar minha conta** (`POST /ui/conta/anonimizar`, exige senha e confirmação) em *Minha conta*. Matrículas e notas permanecem sem identificação; Admin e Gestor não se anonimizam sozinhos.
+- Novas ações de auditoria: **Exportação de dados pessoais** e **Anonimização de conta** (sem migration: a coluna guarda o número do enum).
+- `docs/LGPD-OPERACAO.md`: modelos de política de retenção, RIPD, atendimento aos direitos do titular e plano de resposta a incidentes (a instituição precisa preencher e aprovar).
+
 ### Segurança
 - **Senha do PostgreSQL removida do código:** o `appsettings.json` e o valor padrão no `Program.cs` traziam uma senha. Agora `ConnectionStrings:DefaultConnection` é obrigatória (a aplicação falha com mensagem explicando como configurar). **Ação necessária:** configurar `dotnet user-secrets` no desenvolvimento e trocar a senha antiga do banco, pois ela segue no histórico do Git.
 
@@ -34,7 +50,8 @@ Os mesmos comentários estão no código, junto de cada alteração (procure por
 - Criptografia do volume/banco e backups cifrados (infraestrutura); cofre de segredos para as chaves.
 - LTI: notas de volta ao Moodle (AGS), lista de turma (NRPS) e *Deep Linking*.
 - Acessibilidade: auditoria manual com leitor de tela e axe/Lighthouse, teste de *reflow* a 320 px e alternativa textual dos gráficos.
-- Esta entrega **não foi compilada nem testada** no ambiente em que foi escrita (sem acesso ao NuGet); rode `dotnet build` e teste os fluxos antes de publicar.
+- Esta entrega **não foi compilada nem testada** no ambiente em que foi escrita (sem acesso ao NuGet); rode `dotnet build`, teste os fluxos e valide os arquivos Docker em homologação antes de publicar.
+- Ainda pendentes: MFA, filtro global por instituição, cofre de segredos gerenciado, criptografia do disco e pentest (veja o README).
 
 ## [Não publicado] — Identidade das instituições, CLF, selos de questões, simulados do aluno e auditoria
 

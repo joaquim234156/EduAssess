@@ -13,6 +13,8 @@ namespace EduAssess.Models.Global
         QuestaoRespondida = 9,
         TesteConcluido = 10,
         MaterialVisualizado = 11, // reservado: o sistema ainda não tem módulo de materiais
+        Exportacao = 12,          // NOVO (LGPD): a pessoa baixou os próprios dados pessoais
+        Anonimizacao = 13,        // NOVO (LGPD): a pessoa pediu a anonimização da própria conta
     }
 
     public enum CategoriaAuditoria

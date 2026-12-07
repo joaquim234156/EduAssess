@@ -1,0 +1,61 @@
+# NOVO — exemplo de produção com Docker Compose: aplicação + PostgreSQL. NÃO TESTADO: ajuste ao seu ambiente.
+# Os segredos vêm do arquivo .env (copie .env.example para .env e preencha). NUNCA versione o .env.
+#
+# Antes de expor na internet: coloque um proxy com HTTPS na frente (nginx/Caddy/Traefik) apontando para a porta 8080 da
+# aplicação, com WebSocket habilitado, e feche a porta 5432 do banco (aqui ela nem é publicada).
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: eduassess
+      POSTGRES_USER: eduassess_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eduassess_app -d eduassess"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=eduassess;Username=eduassess_app;Password=${POSTGRES_PASSWORD}"
+      JwtSettings__Secret: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      Pii__EncryptionKey: ${PII_ENCRYPTION_KEY:?defina PII_ENCRYPTION_KEY no .env}
+      Pii__IndexKey: ${PII_INDEX_KEY:?defina PII_INDEX_KEY no .env}
+      # Só durante uma rotação de chave (chaves antigas separadas por vírgula). Normalmente vazio.
+      Pii__PreviousEncryptionKeys: ${PII_PREVIOUS_KEYS:-}
+      # Primeiro start: defina e depois REMOVA a senha (veja PRODUCAO.md).
+      BootstrapAdmin__Email: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BootstrapAdmin__Password: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      Gemini__ApiKey: ${GEMINI_API_KEY:-}
+      # Atrás de proxy: ligue e informe a rede do proxy (ajuste o CIDR à sua rede Docker/privada).
+      Proxy__Enabled: "true"
+      # Só "true" para testar localmente por http://localhost (sem HTTPS). Em servidor real deixe false.
+      Security__AllowInsecureCookies: ${ALLOW_INSECURE_COOKIES:-false}
+      Proxy__KnownNetworks: ${PROXY_KNOWN_NETWORKS:-172.16.0.0/12}
+    # Endurecimento do contêiner (a aplicação roda sem privilégios extras):
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - appdata:/data
+    ports:
+      - "127.0.0.1:8080:8080"   # só local: quem publica na internet é o proxy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q \" 200 \" <&3'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  pgdata:
+  appdata:

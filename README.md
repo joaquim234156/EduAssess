@@ -47,6 +47,7 @@ Depois de publicar no GitHub, troque OWNER/REPO e descomente:
 - [Perfis e permissões](#-perfis-e-permissões)
 - [Telas do sistema](#-telas-do-sistema)
 - [API REST](#-api-rest)
+- [Docker e produção](#-docker-e-produção)
 - [Integração com sistema acadêmico (CSV e LTI 1.3)](#-integração-com-sistema-acadêmico-csv-e-lti-13)
 - [Modelo de dados](#-modelo-de-dados)
 - [Geração de questões com IA](#-geração-de-questões-com-ia)
@@ -356,6 +357,12 @@ dotnet ef database update --project .\EduAssess
 | `Pii:PreviousEncryptionKeys` | Só ao girar a chave | Chaves antigas, separadas por vírgula. Coloque a nova em `Pii:EncryptionKey`; no próximo início os dados são regravados com ela. |
 | `Import:ValidateCpfDigits` | Não | `false` desliga a conferência dos dígitos do CPF na importação CSV (padrão: ligada). |
 | `Lti:Enabled` · `Lti:BaseUrl` · `Lti:PrivateKeyPem` · `Lti:Platforms` | Só para usar LTI | Integração com Moodle (veja [Integração](#-integração-com-sistema-acadêmico-csv-e-lti-13)). Desligada por padrão. |
+| `Storage:DataPath` | Não (recomendado em contêiner) | Pasta de dados: `uploads/` (fotos e logotipos) e `keys/` (chaves de sessão). Padrão: `<LocalApplicationData>/EduAssess`. No Docker: `/data` (volume). |
+| `DataProtection:KeysPath` | Não | Pasta das chaves de proteção de dados (assinam o cookie de sessão). Padrão: `<DataPath>/keys`. **Proteja como segredo e persista**, senão todo reinício desloga todos. |
+| `Proxy:Enabled` · `Proxy:KnownProxies` · `Proxy:KnownNetworks` | Atrás de proxy | Ligue `Proxy:Enabled=true` quando houver proxy reverso; informe o IP (`KnownProxies`) ou a rede CIDR (`KnownNetworks`, ex.: `172.16.0.0/12`) do proxy. Sem lista, confia em qualquer origem. |
+| `Swagger:Enabled` | Não | `true` liga o Swagger fora do Desenvolvimento (não recomendado). |
+| `Security:AllowInsecureCookies` | Só em teste local | `true` permite o login por `http://localhost` com a imagem de produção. **Nunca em servidor.** |
+| `SECRETS_DIR` | Não | Pasta de segredos em arquivos (padrão `/run/secrets`): cada arquivo é um segredo e o nome usa `__` no lugar de `:` (ex.: `Pii__EncryptionKey`). |
 | `JwtSettings:Secret` | **Sim, em produção** | Segredo do JWT com **mínimo de 32 bytes**. Em desenvolvimento é gerado em `App_Data/dev-jwt-secret.txt`. |
 | `BootstrapAdmin:Email` / `BootstrapAdmin:Password` | Primeiro acesso em produção | Cria o primeiro administrador (senha com no mínimo 12 caracteres). |
 | `Gemini:ApiKey` | Para usar a IA | Chave do Google AI Studio. **Nunca** coloque em `appsettings.json`. |
@@ -656,9 +663,27 @@ Content-Type: application/json
 
 > As telas de **avaliações** usam serviços internos do painel (`AvaliacaoWebService`) e ainda não têm rotas REST públicas. Veja o [Roadmap](#-roadmap).
 
+**Saúde:** `GET /health` (200 = no ar e banco acessível; 503 = problema). **Dados pessoais:** `GET /ui/conta/meus-dados.json` e `POST /ui/conta/anonimizar` (usadas pela tela *Minha conta*).
+
 **Importação e LTI** (detalhes em [Integração](#-integração-com-sistema-acadêmico-csv-e-lti-13)): `POST /importacao/alunos` (Gestão; CSV no corpo) · `GET /lti/config` · `GET /lti/jwks` · `GET|POST /lti/login` · `POST /lti/launch` (as rotas `/lti/*` respondem 404 com `Lti:Enabled=false`).
 
 > **Mascaramento:** `GET /auth/users` e as respostas de usuário devolvem CPF e telefone **mascarados** (`***.***.***-01`, `(85) *****-4321`).
+
+---
+
+## 🐳 Docker e produção
+
+O repositório traz `Dockerfile`, `docker-compose.yml` (aplicação + PostgreSQL), `docker-compose.caddy.yml` + `Caddyfile` (HTTPS automático), `.env.example` e `.dockerignore`. Roteiros completos:
+
+| Guia | Para quê |
+|---|---|
+| [`docs/DOCKER-INSTALACAO-SEGURA.md`](docs/DOCKER-INSTALACAO-SEGURA.md) | Instalar e endurecer o Docker (Windows, macOS, Linux). |
+| [`docs/PRODUCAO-DOCKER.md`](docs/PRODUCAO-DOCKER.md) | Rodar localmente como produção e publicar em servidor, com backup, atualização e problemas comuns. |
+| [`docs/TUTORIAL-DOCKER.md`](docs/TUTORIAL-DOCKER.md) | Tutorial de Docker com este projeto e receitas para outros (Flask, Node, .NET). |
+| [`docs/PRODUCAO.md`](docs/PRODUCAO.md) | Checklist geral de produção (sem Docker). |
+| [`docs/LGPD-OPERACAO.md`](docs/LGPD-OPERACAO.md) | Modelos de retenção, RIPD e resposta a incidentes. |
+
+Subida rápida (teste local): `cp .env.example .env`, preencha os segredos, `ALLOW_INSECURE_COOKIES=true`, `docker compose up -d --build` e abra `http://localhost:8080`. Verificação de saúde: `GET /health`.
 
 ---
 
@@ -877,6 +902,8 @@ sequenceDiagram
 | **Transporte** | Redirecionamento HTTPS e HSTS. |
 | **Dados pessoais em repouso** | **CPF e telefone cifrados** com AES-256-GCM antes de chegar ao banco (nonce aleatório por gravação, detecção de adulteração, chaves em `Pii:*` fora do banco e **rotação** com `Pii:PreviousEncryptionKeys`). Unicidade do CPF por **índice cego** (HMAC-SHA256), sem guardar o CPF em claro. |
 | **Mascaramento** | CPF e telefone aparecem mascarados nas listas, na tela *Minha conta* e na API; o valor inteiro só circula dentro do servidor. |
+| **Direitos do titular (LGPD)** | Em *Minha conta*: baixar os próprios dados (JSON) e **anonimizar** a conta (exige senha); ambos auditados. Matrículas e notas permanecem sem identificação (obrigação de guardar o histórico). |
+| **Sessão e transporte** | Cookie de sessão `Secure` fora do Desenvolvimento, chaves de sessão persistentes, suporte a proxy reverso e Swagger desligado em produção. |
 | **Auditoria** | Trilha **imutável** de acessos e alterações (gatilhos no PostgreSQL bloqueiam `UPDATE`/`DELETE`/`TRUNCATE` dos registros); o índice do CPF e valores sensíveis não vão para o registro. |
 | **SSO (LTI 1.3)** | Validação completa do `id_token` (RS256, `iss`, `aud`, `exp`, `nonce`, `deployment_id`), `state` de uso único, só HTTPS, só Aluno/Professor por LTI. |
 | **Acessibilidade** | Ajustes WCAG 2.1 AA (veja [Acessibilidade](#-acessibilidade-wcag-21-aa)). |
@@ -892,18 +919,18 @@ Prioridade: 🔴 **Alta** = risco de vazamento ou exigência legal que bloqueia 
 
 | Prioridade | Item |
 |---|---|
-| 🔴 Alta | **Trocar a senha antiga do PostgreSQL** em qualquer banco que já a usou: ela esteve versionada no `appsettings.json` e no `Program.cs` (continua no histórico do Git). O código já não a contém: a conexão agora é obrigatória e vem de `user-secrets` (dev) ou `ConnectionStrings__DefaultConnection` (produção). |
-| 🔴 Alta | **Cofre de segredos** (Key Vault, Secrets Manager etc.) para `JwtSettings:Secret`, `Pii:EncryptionKey`, `Pii:IndexKey`, a conexão do banco e a chave da IA, com **recuperação testada** (perder a chave de criptografia = perder CPF e telefone). |
-| 🔴 Alta | Criptografia do **volume/banco** (TDE, disco cifrado ou serviço gerenciado) e **backups cifrados com restauração testada**. CPF e telefone já são cifrados pela aplicação; o resto do banco depende da infraestrutura. |
+| 🔴 Alta | **Trocar a senha antiga do PostgreSQL** em qualquer banco que já a usou: ela esteve versionada no `appsettings.json` e no `Program.cs` (continua no histórico do Git). O código já não a contém: a conexão é obrigatória e vem de `user-secrets` (dev) ou `ConnectionStrings__DefaultConnection` (produção). |
+| 🔴 Alta | **Adotar um cofre de segredos** na infraestrutura e testar a recuperação. O código já lê segredos de **arquivos** (`/run/secrets` ou `SECRETS_DIR`; formato dos Docker/Kubernetes secrets e de cofres como Key Vault/Vault Agent), mas quem escolhe, instala e opera o cofre é a infraestrutura. Perder `Pii:EncryptionKey` = perder CPF e telefone. |
+| 🔴 Alta | Criptografia do **volume/banco** (TDE, disco cifrado ou serviço gerenciado) e **backups cifrados com restauração testada** (infraestrutura; roteiro em `PRODUCAO-DOCKER.md`). CPF e telefone já são cifrados pela aplicação; o resto do banco depende do disco. |
 | 🔴 Alta | **MFA** para equipe e gestão e **SSO institucional** (OIDC/SAML). O LTI 1.3 cobre só Aluno e Professor. |
 | 🔴 Alta | **Isolamento multi-instituição**: filtro global por instituição e testes de vazamento. Obrigatório antes de hospedar mais de uma instituição no mesmo banco. |
-| 🟠 Média | **Direitos do titular**: acesso, correção, exportação e exclusão/anonimização (hoje manuais). |
-| 🟠 Média | Ampliar a auditoria (já cobre acessos e alterações) para **consultas e exportações** de dados pessoais e revisar os logs da aplicação para não conterem dados pessoais. |
-| 🟠 Média | Política de retenção e descarte, RIPD (para IA, fotos e menores) e plano de resposta a incidentes. |
+| 🟠 Média | **Direitos do titular** — feito: acesso/portabilidade (JSON) e anonimização em *Minha conta*. Falta: correção de CPF e data de nascimento pela própria pessoa e fluxo de solicitações com prazo para o encarregado. |
+| 🟠 Média | **Auditoria** — feito: acessos, alterações, exportações e anonimizações. Falta: registrar **consultas** a dados pessoais (quem abriu a lista de alunos) e revisar os logs da aplicação. |
+| 🟠 Média | **Documentos LGPD** — há modelos de política de retenção, RIPD e plano de incidentes em `docs/LGPD-OPERACAO.md`; a instituição precisa **preencher, revisar com o jurídico e aprovar** (o software não resolve isto sozinho). |
 | 🟠 Média | `SixLabors.ImageSharp`: conferir se os avisos NU1902/NU1903 ainda aparecem no `dotnet build` com a versão atual e atualizar se aparecerem. |
 | 🟡 Normal | Pentest independente. |
 
-> Itens retirados desta lista por já estarem resolvidos: varredura automática de dependências (o **Dependabot** e a auditoria no CI já existem), trilha de auditoria imutável, PostgreSQL, criptografia e mascaramento de CPF e telefone. O item "cofre de segredos" aparecia duas vezes (Alta e Normal) e foi unificado em **Alta**.
+> **Resolvido na revisão de produção:** Swagger só em Desenvolvimento (`Swagger:Enabled` liga); cookie de sessão sempre `Secure` fora do Desenvolvimento; suporte a **proxy reverso** (`Proxy:*`, IP real do visitante e limite de login por IP); **chaves de sessão persistentes** (`DataProtection:KeysPath`, padrão `<DataPath>/keys`); pasta de uploads configurável (`Storage:DataPath`); endpoint `GET /health`; `Dockerfile`, `docker-compose.yml` e proxy HTTPS (Caddy); redirecionamento HTTPS não quebra mais o monitoramento; senha do banco fora do código. Itens que já estavam prontos e saíram da lista: Dependabot, trilha de auditoria imutável, PostgreSQL, criptografia e mascaramento de CPF e telefone.
 
 Para reportar uma vulnerabilidade, veja a [**Política de Segurança**](SECURITY.md).
 
