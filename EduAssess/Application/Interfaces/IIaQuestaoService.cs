@@ -4,11 +4,22 @@ using EduAssess.Models.Local;
 
 namespace EduAssess.Application.Interfaces
 {
+    /// <summary>
+    /// Define as operações disponíveis para o gerenciamento das Questões geradas pela IA.
+    /// </summary>
     public interface IIaQuestaoService
     {
-        // ALTERADO: ganhou o parâmetro opcional "jaExistentes". Os enunciados que o professor
-        // já tem no banco são enviados à IA com a instrução "não repita estas", evitando
-        // questões duplicadas quando ele gera várias vezes o mesmo assunto.
+        /// <summary>
+        /// Gera questões de forma automatizada com base nos parâmetros fornecidos.
+        /// </summary>
+        /// <param name="disciplinaId">Id da disciplina.</param>
+        /// <param name="nomeDisciplina">Nome da disciplina.</param>
+        /// <param name="assunto">Assunto da questão.</param>
+        /// <param name="dificuldade">Dificuldade da questão.</param>
+        /// <param name="quantidade">Quantidade de questões a serem geradas.</param>
+        /// <param name="jaExistentes">Lista de enunciados que já existem no banco.</param>
+        /// <param name="recomendacoes">Recomendações para a geração das questões.</param>
+        /// <returns>Lista de questões geradas.</returns>
         Task<List<QuestaoRequest>> GerarQuestoesAsync(
             Guid disciplinaId,
             string nomeDisciplina,
@@ -16,7 +27,6 @@ namespace EduAssess.Application.Interfaces
             DificuldadeQuestao dificuldade,
             int quantidade,
             IReadOnlyCollection<string>? jaExistentes = null,
-            // NOVO: orientações livres de quem pediu as questões; entram no prompt da IA.
             string? recomendacoes = null);
     }
 }
