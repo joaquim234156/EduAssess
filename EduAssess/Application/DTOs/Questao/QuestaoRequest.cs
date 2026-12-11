@@ -4,6 +4,21 @@ using EduAssess.Models.Local;
 
 namespace EduAssess.Application.DTOs.Questao
 {
+    /// <summary>
+    /// Representa os dados de entrada para questao.
+    /// </summary>
+    /// <param name="disciplinaId">identificador da disciplina.</param>
+    /// <param name="enunciado">enunciado da questão.</param>
+    /// <param name="alternativa1">Texto da primeira alternativa.</param>
+    /// <param name="alternativa2">Texto da segunda alternativa.</param>
+    /// <param name="alternativa3">Texto da terceira alternativa.</param>
+    /// <param name="alternativa4">Texto da quarta alternativa.</param>
+    /// <param name="alternativa5">Texto da quinta alternativa.</param>
+    /// <param name="alternativaCorreta">Número da alternativa correta.</param>
+    /// <param name="assunto">assunto das questões.</param>
+    /// <param name="explicacao">explicação da resposta.</param>
+    /// <param name="dificuldade">nível de dificuldade.</param>
+    /// <param name="selos">Selos associados à questão.</param>
     public record QuestaoRequest(
         [Required(ErrorMessage = "A disciplina é obrigatória!")]
         Guid? disciplinaId,
@@ -49,8 +64,6 @@ namespace EduAssess.Application.DTOs.Questao
             ErrorMessage = "A dificuldade informada é inválida!")]
         DificuldadeQuestao? dificuldade,
 
-        // NOVO e opcional: selos (IA, ENADE, ENAMED, ENEM com ano, VESTIBULAR com instituição/ano).
-        // Em PUT, null = manter os selos atuais; lista vazia = remover todos.
         List<SeloInput>? selos = null
     );
 }

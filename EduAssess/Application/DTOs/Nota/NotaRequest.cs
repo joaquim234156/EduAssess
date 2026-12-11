@@ -5,6 +5,11 @@ namespace EduAssess.Application.DTOs.Nota
     /// <param name="idMatricula">Matrícula do aluno que recebe a nota.</param>
     /// <param name="idUsuario">Professor (ou gestor) que está lançando a nota.</param>
     /// <param name="idDisciplina">Disciplina avaliada.</param>
+    /// <summary>
+    /// Representa os dados de entrada para nota.
+    /// </summary>
+    /// <param name="descricao">descrição.</param>
+    /// <param name="valorNota">Valor numérico da nota.</param>
     public record NotaRequest(
         Guid idMatricula,
         Guid idUsuario,

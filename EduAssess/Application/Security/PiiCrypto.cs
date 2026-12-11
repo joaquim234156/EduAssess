@@ -4,7 +4,7 @@ using System.Text;
 namespace EduAssess.Application.Security;
 
 /// <summary>
-/// NOVO (criptografia em repouso, nível de aplicação): protege dados pessoais sensíveis (CPF e telefone) ANTES de
+/// (criptografia em repouso, nível de aplicação): protege dados pessoais sensíveis (CPF e telefone) ANTES de
 /// eles chegarem ao banco. Mesmo que alguém copie o banco, o backup ou um dump SQL, vê só texto cifrado.
 ///
 /// Como funciona (explicação para quem está aprendendo):

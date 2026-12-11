@@ -2,6 +2,14 @@
 
 namespace EduAssess.Application.DTOs.User
 {
+    /// <summary>
+    /// Representa os dados para atualizar um usuário.
+    /// </summary>
+    /// <param name="name">Nome do usuário.</param>
+    /// <param name="email">endereço de e-mail.</param>
+    /// <param name="cpf">Cadastro de Pessoa Física do usuário.</param>
+    /// <param name="tel">Número de telefone do usuário.</param>
+    /// <param name="dataNascimento">Data de nascimento do usuário.</param>
     public record UserRequestPut(
         [Required(ErrorMessage = "O Nome é obrigatório.")]
         [StringLength(100, MinimumLength = 3, ErrorMessage = "O nome deve ter entre 3 e 120 caracteres.")]

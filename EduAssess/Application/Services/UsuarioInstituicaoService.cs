@@ -6,18 +6,28 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EduAssess.Application.Services
 {
+    /// <summary>
+    /// Implementa as operações de gerenciamento de usuarioinstituicao.
+    /// </summary>
     public class UsuarioInstituicaoService : IUsuarioInstituicaoService
     {
         private readonly AppDbContext _context;
 
+        /// <summary>
+        /// Inicializa uma instância de UsuarioInstituicaoService.
+        /// </summary>
+        /// <param name="context">contexto de acesso aos dados.</param>
         public UsuarioInstituicaoService(AppDbContext context)
         {
             _context = context;
         }
 
-        // ALTERADO: antes não validava nada. Se o usuário, a instituição ou a unidade não existissem, ou
-        // se o vínculo já existisse (a chave é composta), a rota respondia 500. Agora valida e responde com
-        // uma mensagem clara; e, se já houve um vínculo encerrado, ele é reativado.
+        /// <summary>
+        /// Vincula usuario instituicao.
+        /// </summary>
+        /// <param name="req">dados recebidos para a operação.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="InvalidOperationException">Quando a operação não pode ser concluída no estado atual.</exception>
         public async Task<UsuarioInstituicaoResponseDTO> VincularUsuarioInstituicaoAsync(UsuarioInstituicaoRequest req)
         {
             var papel = ParsePapel(req.Papel);
@@ -44,7 +54,12 @@ namespace EduAssess.Application.Services
             return ToResponse(existente);
         }
 
-        // NOVO: muda papel e/ou unidade (prédio) de quem já está vinculado.
+        /// <summary>
+        /// Atualiza usuario instituicao.
+        /// </summary>
+        /// <param name="req">dados recebidos para a operação.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<UsuarioInstituicaoResponseDTO> AtualizarUsuarioInstituicaoAsync(UsuarioInstituicaoRequestPut req)
         {
             var papel = ParsePapel(req.Papel);
@@ -59,6 +74,12 @@ namespace EduAssess.Application.Services
             return ToResponse(vinculo);
         }
 
+        /// <summary>
+        /// Encerra o vínculo de usuario instituicao.
+        /// </summary>
+        /// <param name="usuarioId">identificador do usuário.</param>
+        /// <param name="instituicaoId">identificador da instituição.</param>
+        /// <returns>Indica se a operação foi concluída com sucesso.</returns>
         public async Task<bool> DesvincularUsuarioInstituicaoAsync(Guid usuarioId, Guid instituicaoId)
         {
             var usuarioInstituicao = await _context.UsuariosInstituicoes
@@ -74,7 +95,11 @@ namespace EduAssess.Application.Services
             return true;
         }
 
-        // ALTERADO: só devolve vínculos ATIVOS (antes listava também quem já havia sido desvinculado).
+        /// <summary>
+        /// Lista instituicoes por usuario.
+        /// </summary>
+        /// <param name="usuarioId">identificador do usuário.</param>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<Guid>> ListarInstituicoesPorUsuarioAsync(Guid usuarioId)
         {
             return await _context.UsuariosInstituicoes
@@ -83,7 +108,11 @@ namespace EduAssess.Application.Services
                 .ToListAsync();
         }
 
-        // ALTERADO: idem, só vínculos ativos.
+        /// <summary>
+        /// Lista usuarios por instituicao.
+        /// </summary>
+        /// <param name="instituicaoId">identificador da instituição.</param>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<Guid>> ListarUsuariosPorInstituicaoAsync(Guid instituicaoId)
         {
             return await _context.UsuariosInstituicoes
@@ -92,6 +121,12 @@ namespace EduAssess.Application.Services
                 .ToListAsync();
         }
 
+        /// <summary>
+        /// Verifica vinculo usuario instituicao.
+        /// </summary>
+        /// <param name="usuarioId">identificador do usuário.</param>
+        /// <param name="instituicaoId">identificador da instituição.</param>
+        /// <returns>Indica se a operação foi concluída com sucesso.</returns>
         public async Task<bool> VerificarVinculoUsuarioInstituicaoAsync(Guid usuarioId, Guid instituicaoId)
         {
             return await _context.UsuariosInstituicoes
@@ -100,7 +135,6 @@ namespace EduAssess.Application.Services
 
         // ───────── auxiliares ─────────
 
-        // ALTERADO: antes usava Enum.Parse, que lançava exceção (500) com um papel inválido.
         private static PapelInstituicao ParsePapel(string? papel)
         {
             if (Enum.TryParse<PapelInstituicao>(papel?.Trim(), ignoreCase: true, out var parsed)

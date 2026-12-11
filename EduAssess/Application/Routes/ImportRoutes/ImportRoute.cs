@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EduAssess.Application.Routes.ImportRoutes;
 
 /// <summary>
-/// NOVO — API de importação de alunos (para integrar um sistema acadêmico sem o painel).
+///   API de importação de alunos (para integrar um sistema acadêmico sem o painel).
 ///   POST /importacao/alunos?instituicaoId={guid}[&amp;unidadeId={guid}][&amp;confirmar=true]
 ///   Corpo: o CSV puro (Content-Type: text/csv). Acesso: Admin, ou Gestor vinculado à instituição.
 /// Sem "confirmar=true" é só uma CONFERÊNCIA (nada é gravado). Com ele, grava tudo (tudo ou nada).

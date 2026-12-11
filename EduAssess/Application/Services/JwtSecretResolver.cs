@@ -15,6 +15,14 @@ namespace EduAssess.Application.Services
         private const string CompromisedSecret =
             "#2V$)#@VV21##V87$Y#35V$YVN#@M1324#2$V#$M#@)90#NV@$__)UV)%$@(_%%6V+$@V3U)";
 
+        /// <summary>
+        /// Resolve jwt secret resolver.
+        /// </summary>
+        /// <param name="configuration">configuração da aplicação.</param>
+        /// <param name="environment">ambiente de execução.</param>
+        /// <param name="logger">registrador de eventos.</param>
+        /// <returns>Texto resultante da operação.</returns>
+        /// <exception cref="InvalidOperationException">Quando a operação não pode ser concluída no estado atual.</exception>
         public static string Resolve(IConfiguration configuration, IHostEnvironment environment, ILogger logger)
         {
             var configured = configuration["JwtSettings:Secret"];

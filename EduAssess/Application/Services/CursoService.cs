@@ -7,15 +7,27 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EduAssess.Application.Services
 {
+    /// <summary>
+    /// Implementa as operações de gerenciamento de curso.
+    /// </summary>
     public class CursoService : ICursoService
     {
         private readonly AppDbContext _context;
 
+        /// <summary>
+        /// Inicializa uma instância de CursoService.
+        /// </summary>
+        /// <param name="context">contexto de acesso aos dados.</param>
         public CursoService(AppDbContext context)
         {
             _context = context;
         }
 
+        /// <summary>
+        /// Cadastra um novo curso.
+        /// </summary>
+        /// <param name="req">dados recebidos para a operação.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
         public async Task<CursoResponseDTO> CriarCursoAsync(CursoRequest req)
         {
             var curso = new CursoModel(req.nome, req.descricao ?? string.Empty, req.duracaoEmAnos);
@@ -31,6 +43,10 @@ namespace EduAssess.Application.Services
             );
         }
 
+        /// <summary>
+        /// Lista cursos.
+        /// </summary>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<CursoResponseDTO>> ListarCursosAsync()
         {
             return await _context.Cursos
@@ -44,6 +60,10 @@ namespace EduAssess.Application.Services
                 .ToListAsync();
         }
 
+        /// <summary>
+        /// Lista cursos ativos.
+        /// </summary>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<CursoResponseDTO>> ListarCursosAtivosAsync()
         {
             return await _context.Cursos
@@ -58,6 +78,10 @@ namespace EduAssess.Application.Services
                 .ToListAsync();
         }
 
+        /// <summary>
+        /// Lista cursos inativos.
+        /// </summary>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<CursoResponseDTO>> ListarCursosInativosAsync()
         {
             return await _context.Cursos
@@ -72,6 +96,12 @@ namespace EduAssess.Application.Services
                 .ToListAsync();
         }
 
+        /// <summary>
+        /// Obtém curso pelo identificador.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<CursoResponseDTO> ObterCursoPorIdAsync(Guid id)
         {
             var curso = await _context.Cursos.FindAsync(id);
@@ -88,6 +118,13 @@ namespace EduAssess.Application.Services
             );
         }
 
+        /// <summary>
+        /// Atualiza curso.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <param name="req">dados recebidos para a operação.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<CursoResponseDTO> AtualizarCursoAsync(Guid id, CursoRequest req)
         {
             var curso = await _context.Cursos.FindAsync(id);
@@ -106,6 +143,12 @@ namespace EduAssess.Application.Services
             );
         }
 
+        /// <summary>
+        /// Remove ou desativa curso.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <returns>Indica se a operação foi concluída com sucesso.</returns>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<bool> DeletarCursoAsync(Guid id)
         {
             var curso = await _context.Cursos.FindAsync(id);
@@ -118,6 +161,12 @@ namespace EduAssess.Application.Services
             return true;
         }
 
+        /// <summary>
+        /// Ativa curso.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <returns>Indica se a operação foi concluída com sucesso.</returns>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<bool> AtivarCursoAsync(Guid id)
         {
             var curso = await _context.Cursos.FindAsync(id);

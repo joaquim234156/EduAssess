@@ -15,10 +15,26 @@ namespace EduAssess.Application.Services
     ///  • Professor: apenas o que envolve suas turmas e seus conteúdos, incluindo a atividade dos alunos;
     ///  • demais perfis: sem acesso.
     /// </summary>
+    /// <param name="dbFactory">Fábrica usada para criar contextos de acesso aos dados.</param>
+    /// <param name="logger">registrador de eventos.</param>
     public sealed class AuditoriaService(IDbContextFactory<AppDbContext> dbFactory, ILogger<AuditoriaService> logger)
     {
         // ───────────────────────── Registro explícito (acessos e atividade do aluno) ─────────────────────────
 
+        /// <summary>
+        /// Registra auditoria.
+        /// </summary>
+        /// <param name="acao">ação registrada.</param>
+        /// <param name="categoria">categoria da ação.</param>
+        /// <param name="entidade">nome do tipo de entidade.</param>
+        /// <param name="actor">identidade de quem realizou a ação.</param>
+        /// <param name="entidadeId">identificador da entidade.</param>
+        /// <param name="rotulo">rótulo descritivo da questão.</param>
+        /// <param name="detalhes">detalhes adicionais do evento.</param>
+        /// <param name="professorId">identificador do professor.</param>
+        /// <param name="alunoId">identificador do aluno.</param>
+        /// <param name="instituicaoId">identificador da instituição.</param>
+        /// <returns>Conclui a operação solicitada.</returns>
         public async Task RegistrarAsync(AcaoAuditoria acao, CategoriaAuditoria categoria, string entidade, AuditActor? actor,
             string? entidadeId = null, string? rotulo = null, string? detalhes = null, Guid? professorId = null, Guid? alunoId = null,
             Guid? instituicaoId = null)
@@ -58,6 +74,13 @@ namespace EduAssess.Application.Services
             }
         }
 
+        /// <summary>
+        /// Lista auditoria.
+        /// </summary>
+        /// <param name="viewer">identidade e escopo de acesso de quem consulta.</param>
+        /// <param name="f">Filtros aplicados à consulta.</param>
+        /// <param name="ct">token de cancelamento da operação.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
         public async Task<AuditPageDto> ListarAsync(AuditViewer viewer, AuditFilter f, CancellationToken ct = default)
         {
             await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -98,6 +121,12 @@ namespace EduAssess.Application.Services
         }
 
         /// <summary>Resumo do que os alunos fizeram (dentro do escopo do professor/admin) e as questões mais acessadas.</summary>
+        /// <param name="viewer">identidade e escopo de acesso de quem consulta.</param>
+        /// <param name="from">data inicial do intervalo.</param>
+        /// <param name="to">data final do intervalo.</param>
+        /// <param name="ct">token de cancelamento da operação.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="UnauthorizedAccessException">Quando o usuário não tem autorização para a operação.</exception>
         public async Task<StudentActivitySummary> ResumoAtividadeAsync(AuditViewer viewer, DateTime? from, DateTime? to, CancellationToken ct = default)
         {
             if (viewer.Role is not (UserRole.Admin or UserRole.Professor))
@@ -122,8 +151,16 @@ namespace EduAssess.Application.Services
         }
     }
 
+    /// <summary>
+    /// Fornece os rótulos legíveis das ações, categorias e entidades de auditoria.
+    /// </summary>
     public static class AuditoriaLabels
     {
+        /// <summary>
+        /// Retorna o rótulo legível para .
+        /// </summary>
+        /// <param name="a">Ação de auditoria a converter em rótulo.</param>
+        /// <returns>Texto resultante da operação.</returns>
         public static string Acao(AcaoAuditoria a) => a switch
         {
             AcaoAuditoria.Criacao => "Criação",
@@ -142,6 +179,11 @@ namespace EduAssess.Application.Services
             _ => a.ToString()
         };
 
+        /// <summary>
+        /// Retorna o rótulo legível para .
+        /// </summary>
+        /// <param name="c">Categoria de auditoria a converter em rótulo.</param>
+        /// <returns>Texto resultante da operação.</returns>
         public static string Categoria(CategoriaAuditoria c) => c switch
         {
             CategoriaAuditoria.Gestao => "Gestão",
@@ -152,6 +194,11 @@ namespace EduAssess.Application.Services
             _ => "Sistema"
         };
 
+        /// <summary>
+        /// Retorna o rótulo legível para .
+        /// </summary>
+        /// <param name="e">Nome da entidade a converter em rótulo.</param>
+        /// <returns>Texto resultante da operação.</returns>
         public static string Entidade(string e) => e switch
         {
             "Usuario" => "Usuário", "Curso" => "Curso", "Disciplina" => "Disciplina", "Turma" => "Turma", "Matricula" => "Matrícula",
