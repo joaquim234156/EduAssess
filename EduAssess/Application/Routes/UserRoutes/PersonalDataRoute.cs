@@ -14,6 +14,8 @@ namespace EduAssess.Application.Routes;
 /// </summary>
 public static class PersonalDataRoute
 {
+    /// <summary>Registra as rotas HTTP da aplicação.</summary>
+    /// <param name="app">Aplicação web em que os endpoints são registrados.</param>
     public static void PersonalDataRoutes(this WebApplication app)
     {
         app.MapGet("/ui/conta/meus-dados.json", async (HttpContext http, PersonalDataService service) =>
@@ -23,7 +25,7 @@ public static class PersonalDataRoute
             var bytes = await service.ExportAsync(userId, actor, http.RequestAborted);
             http.Response.Headers.CacheControl = "no-store";   // arquivo com dados sensíveis: nada de cache
             return Results.File(bytes, "application/json; charset=utf-8", $"meus-dados-eduassess-{DateTime.UtcNow:yyyyMMdd}.json");
-        }).RequireAuthorization();
+        }).RequireAuthorization().WithSummary("Exporta os dados pessoais do usuário autenticado.");
 
         app.MapPost("/ui/conta/anonimizar", async (HttpContext http, PersonalDataService service) =>
         {
@@ -41,7 +43,7 @@ public static class PersonalDataRoute
 
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.Redirect("/login");
-        }).RequireAuthorization().DisableAntiforgery().RequireRateLimiting("public-auth");
+        }).RequireAuthorization().WithSummary("Anonimiza a conta autenticada após a confirmação solicitada.").DisableAntiforgery().RequireRateLimiting("public-auth");
     }
 
     private static bool TryUserId(HttpContext http, out Guid id)

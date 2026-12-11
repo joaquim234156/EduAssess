@@ -15,6 +15,8 @@ namespace EduAssess.Application.Routes.ImportRoutes;
 /// </summary>
 public static class ImportRoute
 {
+    /// <summary>Registra as rotas HTTP da aplicação.</summary>
+    /// <param name="app">Aplicação web em que os endpoints são registrados.</param>
     public static void ImportRoutes(this WebApplication app)
     {
         var route = app.MapGroup("/importacao").WithTags("Importação");
@@ -57,6 +59,7 @@ public static class ImportRoute
                     return Results.BadRequest(new { message = ex.Message });
                 }
             })
-            .RequireAuthorization("Gestao");
+            .RequireAuthorization("Gestao").WithSummary("Confere o CSV de alunos e, quando solicitado, importa os registros validados.")
+            .WithDescription("Sem confirmar=true, apenas confere o arquivo; com confirmar=true, grava os registros validados de forma atômica.");
     }
 }

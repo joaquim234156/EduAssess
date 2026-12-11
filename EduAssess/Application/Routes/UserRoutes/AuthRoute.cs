@@ -12,8 +12,11 @@ using System.Security.Claims;
 
 namespace EduAssess.Application.Routes
 {
+    /// <summary>Rotas HTTP de autenticação.</summary>
     public static class AuthRoute
     {
+        /// <summary>Registra as rotas HTTP da aplicação.</summary>
+        /// <param name="app">Aplicação web em que os endpoints são registrados.</param>
         public static void AuthRoutes(this WebApplication app)
         {
             var route = app.MapGroup("auth").WithTags("Autenticação");
@@ -187,7 +190,7 @@ namespace EduAssess.Application.Routes
                         token
                     });
                 })
-                .RequireRateLimiting("public-auth");
+                .RequireRateLimiting("public-auth").WithSummary("Autentica as credenciais e emite um token de acesso.");
 
             route.MapGet("users",
                 async (AppDbContext context) =>
@@ -196,7 +199,7 @@ namespace EduAssess.Application.Routes
                     // ALTERADO (mascaramento): a API nunca devolve CPF/telefone inteiros (ex.: ***.***.***-01 e (85) *****-4321).
                     return Results.Ok(users.Select(u => new UserResponseDTO(u.Id, u.Name, u.Email, PiiMask.Cpf(u.Cpf), PiiMask.Phone(u.Telefone), u.DataNascimento, u.Ativa)));
                 }
-            ).RequireAuthorization("Gestao");
+            ).RequireAuthorization("Gestao").WithSummary("Lista usuários ativos com seus dados básicos.");
 
             route.MapGet("users/{id:guid}",
                 async (Guid id, AppDbContext context, ClaimsPrincipal principal, CancellationToken cancellationToken) =>
@@ -211,7 +214,7 @@ namespace EduAssess.Application.Routes
                     var userNow = new UserResponseDTO(user.Id, user.Name, user.Email, PiiMask.Cpf(user.Cpf), PiiMask.Phone(user.Telefone), user.DataNascimento, user.Ativa);   // ALTERADO: mascarado
                     return Results.Ok(userNow);
                 }
-            ).RequireAuthorization();
+            ).RequireAuthorization().WithSummary("Consulta os dados do usuário identificado.");
 
             route.MapPut("users/{id:guid}/update",
                 async (Guid id, UserRequestPut req, AppDbContext context, ClaimsPrincipal userLogado, CancellationToken cancellationToken) =>
@@ -244,7 +247,7 @@ namespace EduAssess.Application.Routes
                         user = new { user.Id, user.Email, Role = user.Role.ToString() }
                     });
                 }
-            ).RequireAuthorization();
+            ).RequireAuthorization().WithSummary("Atualiza o nome e o e-mail da conta.");
 
             route.MapPut("users/{id:guid}/updateAdmin",
                 async (Guid id, UserRequestPutDetails req, AppDbContext context, CancellationToken cancellationToken) =>
@@ -272,7 +275,7 @@ namespace EduAssess.Application.Routes
                         user = new { user.Id, user.Email, user.Role }
                     });
                 }
-            ).RequireAuthorization("Admin");
+            ).RequireAuthorization("Admin").WithSummary("Atualiza o nome e o e-mail da conta com os dados recebidos.");
 
             route.MapPut("users/{id:guid}/UpdatePassword",
                 async (Guid id, PasswordRequest req, AppDbContext context, ClaimsPrincipal userLogado) =>
@@ -300,7 +303,7 @@ namespace EduAssess.Application.Routes
                         user = new { user.Id, user.Email, user.Role }
                     });
                 }
-            ).RequireAuthorization();
+            ).RequireAuthorization().WithSummary("Atualiza a senha da própria conta.");
 
             route.MapDelete("users/{id:guid}",
                 async (Guid id, AppDbContext context, ClaimsPrincipal principal) =>
@@ -318,7 +321,7 @@ namespace EduAssess.Application.Routes
                     await context.SaveChangesAsync();
                     return Results.Ok(new { message = "User deleted successfully" });
                 }
-            ).RequireAuthorization("Admin");
+            ).RequireAuthorization("Admin").WithSummary("Desativa a conta identificada.");
         }
     }
 }

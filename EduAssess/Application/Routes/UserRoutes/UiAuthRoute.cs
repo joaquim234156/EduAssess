@@ -21,6 +21,8 @@ namespace EduAssess.Application.Routes
         // Hash usado só para igualar o tempo de resposta quando o e-mail não existe.
         private static readonly string DummyHash = BCrypt.Net.BCrypt.HashPassword("eduassess-dummy-password");
 
+        /// <summary>Registra as rotas HTTP da aplicação.</summary>
+        /// <param name="app">Aplicação web em que os endpoints são registrados.</param>
         public static void UiAuthRoutes(this WebApplication app)
         {
             app.MapPost("/ui/login", async (HttpContext http, IDbContextFactory<AppDbContext> dbFactory, AuditoriaService audit) =>
@@ -85,7 +87,7 @@ namespace EduAssess.Application.Routes
                 return Results.Redirect(target);
             })
             .DisableAntiforgery()
-            .RequireRateLimiting("public-auth");
+            .RequireRateLimiting("public-auth").WithSummary("Autentica o usuário e inicia uma sessão no painel.");
 
             // NOVO: troca a instituição em uso (Faculdade, Colégio...). Regrava o cookie com o claim da instituição
             // escolhida; só aceita instituições em que a pessoa tem vínculo ativo (o Admin pode qualquer ativa).
@@ -123,7 +125,7 @@ namespace EduAssess.Application.Routes
                     institutionId.ToString(), institution!.Nome, "Troca de instituição");
                 return Results.Redirect(fallback);
             })
-            .DisableAntiforgery();
+            .DisableAntiforgery().WithSummary("Seleciona a instituição ativa na sessão do painel.");
 
             app.MapPost("/ui/logout", async (HttpContext http, AuditoriaService audit) =>
             {
@@ -138,7 +140,7 @@ namespace EduAssess.Application.Routes
                 await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
                 return Results.Redirect("/login");
             })
-            .DisableAntiforgery();
+            .DisableAntiforgery().WithSummary("Encerra a sessão autenticada do painel.");
         }
 
         /// <summary>Instituição padrão: a mais antiga em que a pessoa atua (Admin: a mais antiga ativa).</summary>
@@ -168,6 +170,8 @@ namespace EduAssess.Application.Routes
         }
 
         /// <summary>Aceita apenas caminhos internos (evita redirecionamento aberto).</summary>
+        /// <param name="url">Caminho solicitado para validação.</param>
+        /// <returns>Indica se o endereço pode ser usado como destino local.</returns>
         public static bool IsLocalUrl(string? url) =>
             !string.IsNullOrEmpty(url)
             && url[0] == '/'

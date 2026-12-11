@@ -9,8 +9,11 @@ using System.Security.Claims;
 
 namespace EduAssess.Application.Routes
 {
+    /// <summary>Rotas HTTP de Disciplina.</summary>
     public static class DisciplinaRoute
     {
+        /// <summary>Registra as rotas HTTP da aplicação.</summary>
+        /// <param name="app">Aplicação web em que os endpoints são registrados.</param>
         public static void DisciplinaRoutes(this WebApplication app)
         {
             var route = app.MapGroup("/disciplina").WithTags("Disciplinas");
@@ -52,7 +55,7 @@ namespace EduAssess.Application.Routes
                 {
                     return Results.BadRequest(new { message = ex.Message });
                 }
-            }).RequireAuthorization("Gestao");
+            }).RequireAuthorization("Gestao").WithSummary("Cadastra disciplinas com os dados recebidos.");
 
 
 
@@ -60,25 +63,25 @@ namespace EduAssess.Application.Routes
             {
                 var disciplinas = await disciplinaService.ListarDisciplinasAsync();
                 return Results.Ok(new { message = "Disciplinas listados com sucesso", disciplinas });
-            }).RequireAuthorization("Admin");
+            }).RequireAuthorization("Admin").WithSummary("Lista disciplinas disponíveis para o perfil autenticado.");
 
             route.MapGet("list/ativas", async (IDisciplinaService disciplinaService) =>
             {
                 var disciplinas = await disciplinaService.ListarDisciplinasAtivasAsync();
                 return Results.Ok(new { message = "Disciplinas ativas listadas com sucesso", disciplinas });
-            }).RequireAuthorization("Admin");
+            }).RequireAuthorization("Admin").WithSummary("Lista disciplinas ativas.");
 
             route.MapGet("list/inativas", async (IDisciplinaService disciplinaService) =>
             {
                 var disciplinas = await disciplinaService.ListarDisciplinasInativasAsync();
                 return Results.Ok(new { message = "Disciplinas inativas listadas com sucesso", disciplinas });
-            }).RequireAuthorization("Admin");
+            }).RequireAuthorization("Admin").WithSummary("Lista disciplinas inativas.");
 
             route.MapGet("list/professor/{professorId:Guid}", async (Guid professorId, IDisciplinaService disciplinaService) =>
             {
                 var disciplinas = await disciplinaService.ListarDisciplinasPorProfessorAsync(professorId);
                 return Results.Ok(new { message = "Disciplinas do professor listadas com sucesso", disciplinas });
-            }).RequireAuthorization("Admin");
+            }).RequireAuthorization("Admin").WithSummary("Lista as disciplinas do professor informado.");
 
             route.MapPut("update/{id:Guid}",
             async (Guid id, DisciplinaRequestPut req, AppDbContext context, IDisciplinaService disciplinaService) =>
@@ -103,7 +106,7 @@ namespace EduAssess.Application.Routes
 
                 await disciplinaService.AtualizarDisciplinaAsync(id, req);
                 return Results.Ok(new { message = "Disciplina atualizada com sucesso!!!" });
-            }).RequireAuthorization("Admin");
+            }).RequireAuthorization("Admin").WithSummary("Atualiza disciplinas conforme os dados recebidos.");
 
             route.MapDelete("delete/{id:Guid}",
                 async (Guid id, IDisciplinaService disciplinaService) =>
@@ -114,7 +117,7 @@ namespace EduAssess.Application.Routes
                         return Results.NotFound(new { message = "Disciplina não encontrada" });
                     }
                     return Results.Ok(new { message = "Disciplina deletada com sucesso" });
-                }).RequireAuthorization("Admin");
+                }).RequireAuthorization("Admin").WithSummary("Desativa ou remove disciplinas conforme o identificador informado.");
 
             route.MapPut("ativar/{id:guid}",
                async (Guid id, IDisciplinaService disciplinaService) =>
@@ -123,7 +126,7 @@ namespace EduAssess.Application.Routes
                    if (!enable)
                        return Results.NotFound(new { message = "Disciplina não encontrada ou já ativa" });
                    return Results.Ok(new { message = "Disciplina ativada com sucesso" });
-               }).RequireAuthorization("Admin");
+               }).RequireAuthorization("Admin").WithSummary("Ativa disciplinas conforme o identificador informado.");
         }
     }
 }
