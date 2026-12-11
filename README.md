@@ -8,10 +8,10 @@
 
 Cursos, turmas, matrículas, notas, banco de questões, provas e simulados — com geração de questões por IA, painel por perfil e API REST documentada.
 
-[![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
-[![C#](https://img.shields.io/badge/C%23-12-239120?logo=csharp&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
+[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![C#](https://img.shields.io/badge/C%23-14-239120?logo=csharp&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
 [![Blazor](https://img.shields.io/badge/Blazor-Server-512BD4?logo=blazor&logoColor=white)](https://learn.microsoft.com/aspnet/core/blazor/)
-[![EF Core](https://img.shields.io/badge/EF%20Core-8.0-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/ef/core/)
+[![EF Core](https://img.shields.io/badge/EF%20Core-10.0-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/ef/core/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Gemini](https://img.shields.io/badge/IA-Google%20Gemini-4285F4?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Swagger](https://img.shields.io/badge/API-OpenAPI%20%2F%20Swagger-85EA2D?logo=swagger&logoColor=black)](#-api-rest)
@@ -120,7 +120,7 @@ O projeto nasceu como base de gestão acadêmica e evoluiu para uma plataforma d
 
 ## 🏗 Arquitetura
 
-O EduAssess é uma aplicação **monolítica modular** em ASP.NET Core 8: o mesmo processo hospeda o **painel Blazor Server** e a **API REST** (Minimal APIs). Ambos compartilham o mesmo banco, a mesma autenticação e as mesmas regras de posse.
+O EduAssess é uma aplicação **monolítica modular** em ASP.NET Core 10: o mesmo processo hospeda o **painel Blazor Server** e a **API REST** (Minimal APIs). Ambos compartilham o mesmo banco, a mesma autenticação e as mesmas regras de posse.
 
 ```mermaid
 flowchart TB
@@ -129,7 +129,7 @@ flowchart TB
         EXT["Clientes de API<br/>(Swagger, Postman, integrações)"]
     end
 
-    subgraph Host["ASP.NET Core 8 — processo único"]
+    subgraph Host["ASP.NET Core 10 — processo único"]
         direction TB
         MW["Pipeline: HTTPS/HSTS · Rate limiting · Autenticação (Cookie ou JWT) · Autorização por políticas"]
 
@@ -143,7 +143,7 @@ flowchart TB
             AS["Serviços de aplicação<br/>CursoService · TurmaService · NotaService<br/>UserService · IaQuestaoService · TokenService<br/>InstituicaoService · UnidadeService<br/>UsuarioInstituicaoService"]
         end
 
-        DB[("EF Core 8<br/>AppDbContext")]
+        DB[("EF Core 10<br/>AppDbContext")]
     end
 
     SQL[("PostgreSQL")]
@@ -230,7 +230,7 @@ stateDiagram-v2
 
 | Camada | Tecnologia |
 |---|---|
-| Plataforma | .NET 8 · ASP.NET Core 8 · C# 12 (nullable habilitado) |
+| Plataforma | .NET 10 · ASP.NET Core 10 · C# 14 (nullable habilitado) |
 | Interface | Blazor Server (componentes Razor) · CSS próprio (design tokens, sem framework) |
 | API | Minimal APIs com `MapGroup` · Swashbuckle (OpenAPI/Swagger) |
 | Dados | Entity Framework Core 8 · PostgreSQL (Npgsql) · migrations versionadas · CPF e telefone cifrados em repouso (AES-256-GCM) |
@@ -285,7 +285,7 @@ EduAssess/
 
 ### Pré-requisitos
 
-- [.NET SDK 8](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0)
 - (Opcional) Chave de API do Gemini, apenas para gerar questões com IA — veja [Configuração](#-configuração)
 
 ### Executando

@@ -2,7 +2,7 @@
 
 Guia para instalar o **Docker Engine nativo (Microsoft Container Provider)** no Windows Server 2019 e adaptar o EduAssess para **Contêineres Windows**.
 
-> **Nota de arquitetura:** O Windows Server 2019 executa nativamente **Contêineres Windows** (não possui WSL 2 para rodar imagens Linux como `postgres:16` ou `caddy` diretamente). Por isso, neste modelo, a aplicação **EduAssess (.NET 8)** roda em um contêiner Windows (`nanoserver-1809`), enquanto o **PostgreSQL 16** roda como serviço nativo no Windows Server (ou em outro servidor de banco).
+> **Nota de arquitetura:** O Windows Server 2019 executa nativamente **Contêineres Windows** (não possui WSL 2 para rodar imagens Linux como `postgres:16` ou `caddy` diretamente). Por isso, neste modelo, a aplicação **EduAssess (.NET 10)** roda em um contêiner Windows (`nanoserver-1809`), enquanto o **PostgreSQL 16** roda como serviço nativo no Windows Server (ou em outro servidor de banco).
 
 ## 1. Instalar o Docker Engine Nativo (PowerShell como Administrador)
 
@@ -64,13 +64,13 @@ O `Dockerfile` original do projeto usa comandos Linux (`mkdir -p`, `chown`, `$AP
 
 ```
 # Etapa 1: Build com SDK Windows Server 2019 (ltsc2019)
-FROM mcr.microsoft.com/dotnet/sdk:8.0-windowsservercore-ltsc2019 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0-windowsservercore-ltsc2019 AS build
 WORKDIR /src
 COPY . .
 RUN dotnet publish EduAssess/EduAssess.csproj -c Release -o /app /p:UseAppHost=false
 
 # Etapa 2: Runtime leve (Nano Server 1809)
-FROM mcr.microsoft.com/dotnet/aspnet:8.0-nanoserver-1809
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-nanoserver-1809
 WORKDIR /app
 COPY --from=build /app .
 

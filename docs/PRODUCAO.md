@@ -1,6 +1,6 @@
 # EduAssess em produção
 
-Guia para publicar o EduAssess (Blazor Server + API, .NET 8, PostgreSQL) com segurança.
+Guia para publicar o EduAssess (Blazor Server + API, .NET 10, PostgreSQL) com segurança.
 Foi escrito a partir do código do projeto. Os trechos de exemplo (Dockerfile, compose, nginx) **não foram testados**: ajuste ao seu ambiente e teste em homologação antes.
 
 > **Regra de ouro:** nenhum segredo vai para o Git ou para o `appsettings.json`. Tudo o que for sensível entra por **variáveis de ambiente** ou cofre de segredos.
@@ -11,7 +11,7 @@ Foi escrito a partir do código do projeto. Os trechos de exemplo (Dockerfile, c
 
 | Peça | Observação |
 |---|---|
-| Aplicação .NET 8 | Painel Blazor Server + API REST no mesmo processo. |
+| Aplicação .NET 10 | Painel Blazor Server + API REST no mesmo processo. |
 | PostgreSQL | Obrigatório. As migrations rodam **sozinhas na inicialização**. |
 | Pasta de uploads | Fotos de perfil e logotipos ficam em disco (veja o item 5). |
 | Proxy reverso com HTTPS | nginx, Caddy, IIS, Azure App Service etc. Blazor Server exige **WebSocket**. |
