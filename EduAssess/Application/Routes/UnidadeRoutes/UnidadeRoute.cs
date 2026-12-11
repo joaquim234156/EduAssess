@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EduAssess.Application.Routes.UnidadeRoutes;
 
+/// <summary>Rotas HTTP de Unidade.</summary>
 public static class UnidadeRoute
 {
     /// <summary>
@@ -35,7 +36,7 @@ public static class UnidadeRoute
             }
             catch (KeyNotFoundException ex) { return Results.NotFound(new { message = ex.Message }); }
             catch (ArgumentException ex) { return Results.Conflict(new { message = ex.Message }); }
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Cadastra unidades com os dados recebidos.");
 
         route.MapGet("list", async (IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -43,7 +44,7 @@ public static class UnidadeRoute
             if (user.IsInRole(nameof(UserRole.Admin))) return Results.Ok(items);
             var allowed = await GetMemberInstitutionIdsAsync(db, user);
             return Results.Ok(items.Where(x => allowed.Contains(x.InstituicaoId)));
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Lista unidades disponíveis para o perfil autenticado.");
 
         route.MapGet("list/ativos", async (IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -51,14 +52,14 @@ public static class UnidadeRoute
             if (user.IsInRole(nameof(UserRole.Admin))) return Results.Ok(items);
             var allowed = await GetMemberInstitutionIdsAsync(db, user);
             return Results.Ok(items.Where(x => allowed.Contains(x.InstituicaoId)));
-        }).RequireAuthorization();
+        }).RequireAuthorization().WithSummary("Lista unidades ativas.");
 
         route.MapGet("list/inativos", async (IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
             var allowed = await GetManageableInstitutionIdsAsync(db, user);
             var items = await service.ListarUnidadesInativasAsync();
             return Results.Ok(user.IsInRole(nameof(UserRole.Admin)) ? items : items.Where(x => allowed.Contains(x.InstituicaoId)));
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Lista unidades inativas.");
 
         route.MapGet("{id:guid}", async (Guid id, IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -69,13 +70,13 @@ public static class UnidadeRoute
                 return Results.Ok(unit);
             }
             catch (KeyNotFoundException) { return Results.NotFound(new { message = "Unidade não encontrada." }); }
-        }).RequireAuthorization();
+        }).RequireAuthorization().WithSummary("Consulta unidades pelo identificador informado.");
 
         route.MapGet("list/instituicao/{instituicaoId:guid}", async (Guid instituicaoId, IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
             if (!await CanReadInstitutionAsync(db, user, instituicaoId)) return Results.NotFound();
             return Results.Ok(await service.ListarUnidadesPorInstituicaoAsync(instituicaoId));
-        }).RequireAuthorization();
+        }).RequireAuthorization().WithSummary("Lista as unidades da instituição informada.");
 
         route.MapGet("list/tipo/{tipo}", async (TipoUnidade tipo, IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -84,14 +85,14 @@ public static class UnidadeRoute
             if (user.IsInRole(nameof(UserRole.Admin))) return Results.Ok(items);
             var allowed = await GetMemberInstitutionIdsAsync(db, user);
             return Results.Ok(items.Where(x => allowed.Contains(x.InstituicaoId)));
-        }).RequireAuthorization();
+        }).RequireAuthorization().WithSummary("Lista unidades disponíveis para o perfil autenticado.");
 
         route.MapGet("list/instituicao/{instituicaoId:guid}/tipo/{tipo}", async (Guid instituicaoId, TipoUnidade tipo, IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
             if (!Enum.IsDefined(tipo)) return Results.BadRequest(new { message = "Tipo de unidade inválido." });
             if (!await CanReadInstitutionAsync(db, user, instituicaoId)) return Results.NotFound();
             return Results.Ok(await service.ListarUnidadesPorInstituicaoETipoAsync(instituicaoId, tipo));
-        }).RequireAuthorization();
+        }).RequireAuthorization().WithSummary("Lista as unidades da instituição informada.");
 
         route.MapPut("atualizar/{id:guid}", async (Guid id, UnidadeRequestPut req, IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -103,7 +104,7 @@ public static class UnidadeRoute
             try { return Results.Ok(await service.AtualizarUnidadeAsync(id, req)); }
             catch (KeyNotFoundException) { return Results.NotFound(new { message = "Unidade não encontrada." }); }
             catch (ArgumentException ex) { return Results.Conflict(new { message = ex.Message }); }
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Atualiza unidades conforme os dados recebidos.");
 
         route.MapPut("{id:guid}/identidade", async (Guid id, UnidadeIdentidadeRequest req, IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -113,7 +114,7 @@ public static class UnidadeRoute
             try { return Results.Ok(await service.AtualizarIdentidadeAsync(id, req.CorPrimaria, req.CorSecundaria)); }
             catch (KeyNotFoundException) { return Results.NotFound(new { message = "Unidade não encontrada." }); }
             catch (ArgumentException ex) { return Results.BadRequest(new { message = ex.Message }); }
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Atualiza a identidade visual da instituição ou unidade.");
 
         route.MapPost("{id:guid}/logo", async (Guid id, IFormFile arquivo, IUnidadeService service, AppDbContext db,
             ClaimsPrincipal user, ImageStorageService images, CancellationToken ct) =>
@@ -133,7 +134,7 @@ public static class UnidadeRoute
             }
             catch (ArgumentException ex) { return Results.BadRequest(new { message = ex.Message }); }
             catch (KeyNotFoundException) { images.DeleteUnitLogo(id); return Results.NotFound(new { message = "Unidade não encontrada." }); }
-        }).RequireAuthorization("Gestao").DisableAntiforgery();
+        }).RequireAuthorization("Gestao").WithSummary("Define o logotipo da instituição ou unidade.").DisableAntiforgery();
 
         route.MapDelete("{id:guid}/logo", async (Guid id, IUnidadeService service, AppDbContext db, ClaimsPrincipal user, ImageStorageService images) =>
         {
@@ -147,7 +148,7 @@ public static class UnidadeRoute
                 return Results.Ok(result);
             }
             catch (KeyNotFoundException) { return Results.NotFound(new { message = "Unidade não encontrada." }); }
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Remove o logotipo da instituição ou unidade.");
 
         route.MapPut("{id:guid}/ativar", async (Guid id, IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -157,7 +158,7 @@ public static class UnidadeRoute
             return await service.AtivarUnidadeAsync(id)
                 ? Results.Ok(new { message = "Unidade ativada com sucesso." })
                 : Results.NotFound(new { message = "Unidade não encontrada." });
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Ativa unidades conforme o identificador informado.");
 
         route.MapDelete("{id:guid}", async (Guid id, IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -171,7 +172,7 @@ public static class UnidadeRoute
             }
             catch (KeyNotFoundException) { return Results.NotFound(new { message = "Unidade não encontrada." }); }
             catch (InvalidOperationException ex) { return Results.Conflict(new { message = ex.Message }); }
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Consulta unidades pelo identificador informado.");
     }
 
     private static async Task<Guid?> GetUnitInstitutionIdAsync(AppDbContext db, Guid unitId) =>

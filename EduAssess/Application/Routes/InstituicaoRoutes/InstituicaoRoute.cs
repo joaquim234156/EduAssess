@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EduAssess.Application.Routes.InstituicaoRoutes;
 
+/// <summary>Rotas HTTP de Instituicao.</summary>
 public static class InstituicaoRoute
 {
     /// <summary>
@@ -31,7 +32,7 @@ public static class InstituicaoRoute
             }
             catch (ArgumentException ex) { return Results.Conflict(new { message = ex.Message }); }
             catch (KeyNotFoundException ex) { return Results.NotFound(new { message = ex.Message }); }
-        }).RequireAuthorization("Admin");
+        }).RequireAuthorization("Admin").WithSummary("Cadastra instituições com os dados recebidos.");
 
         route.MapGet("list", async (IInstituicaoService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -39,7 +40,7 @@ public static class InstituicaoRoute
             if (user.IsInRole(nameof(UserRole.Admin))) return Results.Ok(items);
             var allowed = await GetManagerInstitutionIdsAsync(db, user);
             return Results.Ok(items.Where(x => allowed.Contains(x.Id)));
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Lista instituições disponíveis para o perfil autenticado.");
 
         route.MapGet("list/ativos", async (IInstituicaoService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -47,20 +48,20 @@ public static class InstituicaoRoute
             if (user.IsInRole(nameof(UserRole.Admin))) return Results.Ok(items);
             var allowed = await GetMemberInstitutionIdsAsync(db, user);
             return Results.Ok(items.Where(x => allowed.Contains(x.Id)));
-        }).RequireAuthorization();
+        }).RequireAuthorization().WithSummary("Lista instituições ativas.");
 
         route.MapGet("list/inativos", async (IInstituicaoService service, ClaimsPrincipal user) =>
         {
             if (!user.IsInRole(nameof(UserRole.Admin))) return Results.Forbid();
             return Results.Ok(await service.ListarInstituicoesInativasAsync());
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Lista instituições inativas.");
 
         route.MapGet("{id:guid}", async (Guid id, IInstituicaoService service, AppDbContext db, ClaimsPrincipal user) =>
         {
             if (!await CanReadInstitutionAsync(db, user, id)) return Results.NotFound(new { message = "Instituição não encontrada." });
             try { return Results.Ok(await service.ObterInstituicaoPorIdAsync(id)); }
             catch (KeyNotFoundException) { return Results.NotFound(new { message = "Instituição não encontrada." }); }
-        }).RequireAuthorization();
+        }).RequireAuthorization().WithSummary("Consulta os dados da instituição informada.");
 
         route.MapPut("{id:guid}", async (Guid id, InstituicaoRequestPut req, IInstituicaoService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -77,7 +78,7 @@ public static class InstituicaoRoute
             try { return Results.Ok(await service.AtualizarInstituicaoAsync(id, safeRequest)); }
             catch (KeyNotFoundException) { return Results.NotFound(new { message = "Instituição não encontrada." }); }
             catch (ArgumentException ex) { return Results.Conflict(new { message = ex.Message }); }
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Consulta os dados da instituição informada.");
 
         // Grupo/rede: Admin lista todos os mantenedores; Gestor vê apenas o mantenedor da instituição
         // à qual está vinculado. Os dados retornados são somente cadastrais, não dados acadêmicos.
@@ -90,7 +91,7 @@ public static class InstituicaoRoute
                 .Where(i => allowed.Contains(i.Id) && i.MantenedorId != null)
                 .Select(i => i.MantenedorId!.Value).Distinct().ToListAsync();
             return Results.Ok(items.Where(x => maintainerIds.Contains(x.Id)));
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Lista os mantenedores visíveis ao perfil autenticado.");
 
         route.MapPut("{id:guid}/identidade", async (Guid id, InstituicaoIdentidadeRequest req, IInstituicaoService service, AppDbContext db, ClaimsPrincipal user) =>
         {
@@ -98,7 +99,7 @@ public static class InstituicaoRoute
             try { return Results.Ok(await service.AtualizarIdentidadeAsync(id, req)); }
             catch (KeyNotFoundException) { return Results.NotFound(new { message = "Instituição não encontrada." }); }
             catch (ArgumentException ex) { return Results.BadRequest(new { message = ex.Message }); }
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Atualiza a identidade visual da instituição ou unidade.");
 
         route.MapPost("{id:guid}/logo", async (Guid id, IFormFile arquivo, IInstituicaoService service, AppDbContext db,
             ClaimsPrincipal user, ImageStorageService images, CancellationToken ct) =>
@@ -117,7 +118,7 @@ public static class InstituicaoRoute
             }
             catch (KeyNotFoundException) { return Results.NotFound(new { message = "Instituição não encontrada." }); }
             catch (ArgumentException ex) { return Results.BadRequest(new { message = ex.Message }); }
-        }).RequireAuthorization("Gestao").DisableAntiforgery();
+        }).RequireAuthorization("Gestao").WithSummary("Define o logotipo da instituição ou unidade.").DisableAntiforgery();
 
         route.MapDelete("{id:guid}/logo", async (Guid id, IInstituicaoService service, AppDbContext db,
             ClaimsPrincipal user, ImageStorageService images) =>
@@ -130,7 +131,7 @@ public static class InstituicaoRoute
                 return Results.Ok(result);
             }
             catch (KeyNotFoundException) { return Results.NotFound(new { message = "Instituição não encontrada." }); }
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Remove o logotipo da instituição ou unidade.");
 
         route.MapGet("{id:guid}/logo", async (Guid id, ImageStorageService images, AppDbContext db, ClaimsPrincipal user, HttpContext http) =>
         {
@@ -139,31 +140,31 @@ public static class InstituicaoRoute
             if (!File.Exists(path)) return Results.NotFound();
             http.Response.Headers.CacheControl = "private, max-age=3600";
             return Results.File(path, "image/webp");
-        }).RequireAuthorization();
+        }).RequireAuthorization().WithSummary("Obtém o logotipo da instituição ou unidade.");
 
         route.MapDelete("{id:guid}", async (Guid id, IInstituicaoService service) =>
         {
             var result = await service.DeletarInstituicaoAsync(id);
             return result ? Results.Ok(new { message = "Instituição desativada com sucesso." }) : Results.NotFound(new { message = "Instituição não encontrada." });
-        }).RequireAuthorization("Admin");
+        }).RequireAuthorization("Admin").WithSummary("Consulta os dados da instituição informada.");
 
         route.MapPut("{id:guid}/ativar", async (Guid id, IInstituicaoService service) =>
         {
             var result = await service.AtivarInstituicaoAsync(id);
             return result ? Results.Ok(new { message = "Instituição ativada com sucesso." }) : Results.NotFound(new { message = "Instituição não encontrada." });
-        }).RequireAuthorization("Admin");
+        }).RequireAuthorization("Admin").WithSummary("Ativa instituições conforme o identificador informado.");
 
         route.MapGet("{id:guid}/usuarios", async (Guid id, IUsuarioInstituicaoService service, AppDbContext db, ClaimsPrincipal user) =>
         {
             if (!await CanManageInstitutionAsync(db, user, id)) return Results.NotFound();
             return Results.Ok(await service.ListarUsuariosPorInstituicaoAsync(id));
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Consulta os dados da instituição informada.");
 
         route.MapGet("{id:guid}/unidades", async (Guid id, IUnidadeService service, AppDbContext db, ClaimsPrincipal user) =>
         {
             if (!await CanReadInstitutionAsync(db, user, id)) return Results.NotFound();
             return Results.Ok(await service.ListarUnidadesPorInstituicaoAsync(id));
-        }).RequireAuthorization();
+        }).RequireAuthorization().WithSummary("Consulta os dados da instituição informada.");
     }
 
     private static Guid GetUserId(ClaimsPrincipal user) =>

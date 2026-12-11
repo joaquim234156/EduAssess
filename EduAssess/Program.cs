@@ -31,26 +31,20 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// NOVO (cofre de segredos por arquivos): lê segredos de uma pasta onde cada ARQUIVO é um segredo. O nome do arquivo é a chave
-// (use "__" no lugar de ":", ex.: Pii__EncryptionKey) e o conteúdo é o valor. É o formato dos Docker/Swarm secrets
-// (/run/secrets), dos Kubernetes secrets montados como volume e dos cofres que gravam arquivos (Key Vault CSI, Vault Agent).
-// Padrão: /run/secrets; outra pasta com a variável SECRETS_DIR. Se a pasta não existir, nada acontece (desenvolvimento).
+// Segredos por arquivo usam o nome do arquivo como chave e "__" no lugar de ":".
+// O diretório padrão é /run/secrets; SECRETS_DIR permite sobrescrevê-lo.
 var secretsDir = builder.Configuration["SECRETS_DIR"] ?? "/run/secrets";
 if (Directory.Exists(secretsDir))
     builder.Configuration.AddKeyPerFile(secretsDir, optional: true);
 
-// ───────────── Segredo JWT (nunca versionado) ─────────────
 var bootLogger = LoggerFactory.Create(l => l.AddConsole()).CreateLogger("Startup");
 var jwtSecret = JwtSecretResolver.Resolve(builder.Configuration, builder.Environment, bootLogger);
 builder.Configuration["JwtSettings:Secret"] = jwtSecret;
 
-// NOVO (criptografia em repouso): chaves que protegem CPF e telefone no banco. Produção exige Pii:EncryptionKey e
-// Pii:IndexKey (veja PiiKeyResolver). Precisa rodar ANTES de qualquer acesso ao banco.
+// CPF e telefone exigem Pii:EncryptionKey e Pii:IndexKey em produção.
 PiiKeyResolver.Resolve(builder.Configuration, builder.Environment, bootLogger);
 
-// NOVO (produção): pasta de dados da aplicação (fotos, logotipos e chaves de sessão). Antes ficava fixa em
-// <LocalApplicationData>/EduAssess; agora pode ser apontada para um volume persistente com Storage:DataPath (ex.: /data).
-// Sem configurar, o comportamento é o de antes (e as fotos antigas continuam onde estavam).
+// Storage:DataPath define o volume usado por uploads e chaves de proteção de dados.
 var dataRoot = builder.Configuration["Storage:DataPath"];
 if (string.IsNullOrWhiteSpace(dataRoot))
 {
@@ -59,18 +53,12 @@ if (string.IsNullOrWhiteSpace(dataRoot))
 }
 builder.Configuration["Storage:DataPath"] = dataRoot;
 
-// NOVO (produção): chaves de proteção de dados do ASP.NET (assinam o cookie de sessão e os tokens antifalsificação).
-// Sem persistir essas chaves, TODO deploy/reinício em contêiner desloga todo mundo, e vários servidores não se entendem.
-// Ficam em <DataPath>/keys (ou DataProtection:KeysPath). Proteja essa pasta como um segredo (permissão só do usuário da aplicação).
+// As chaves persistentes evitam invalidação de sessões durante reinícios e compartilhamento entre servidores.
 var keysPath = builder.Configuration["DataProtection:KeysPath"] ?? Path.Combine(dataRoot, "keys");
 Directory.CreateDirectory(keysPath);
 builder.Services.AddDataProtection().SetApplicationName("EduAssess").PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
-// NOVO (produção): proxy reverso (nginx, Caddy, balanceador). Ligue com Proxy:Enabled=true para a aplicação enxergar o IP e o
-// HTTPS reais do visitante (o limite de tentativas de login é por IP; sem isto, atrás de proxy ele vale para TODOS juntos).
-// Recomendado informar Proxy:KnownProxies (IPs, separados por vírgula) e/ou Proxy:KnownNetworks (CIDR, ex.: 10.0.0.0/8): só
-// esses podem "dizer" qual é o IP do visitante. Se ligar sem lista, confia em qualquer origem (só use se a aplicação NÃO for
-// alcançável sem passar pelo proxy).
+// Quando estiver atrás de proxy, configure proxies ou redes conhecidas para preservar IP e HTTPS reais.
 var proxyEnabled = builder.Configuration.GetValue("Proxy:Enabled", false);
 if (proxyEnabled)
 {
@@ -97,7 +85,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new DateOnlyPtBrJsonConverter());
 });
 
-// ───────────── Autenticação: cookie (painel web) + JWT (API) ─────────────
+// O painel usa cookie e a API usa JWT; o esquema seleciona o método pelo cabeçalho Authorization.
 const string SmartScheme = "CookieOuJwt";
 
 builder.Services.AddAuthentication(options =>
@@ -135,9 +123,7 @@ builder.Services.AddAuthentication(options =>
     options.Cookie.Name = "eduassess.auth";
     options.Cookie.HttpOnly = true;        
     options.Cookie.SameSite = SameSiteMode.Lax;
-    // ALTERADO (segurança): fora do Desenvolvimento o cookie de sessão é SEMPRE "Secure" (só trafega em HTTPS). Antes era
-    // "mesmo do pedido": atrás de um proxy que fala HTTP com a aplicação o cookie saía sem Secure. Para testar uma imagem de
-    // produção localmente por http://localhost, defina Security:AllowInsecureCookies=true (NUNCA em servidor real).
+    // Em produção, HTTPS é obrigatório. Security:AllowInsecureCookies só deve ser usado em ambiente local.
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() || builder.Configuration.GetValue("Security:AllowInsecureCookies", false)
         ? CookieSecurePolicy.SameAsRequest
         : CookieSecurePolicy.Always;
@@ -197,7 +183,7 @@ builder.Services.AddAuthentication(options =>
                     new Claim(ClaimTypes.Email, row.Email),
                     new Claim(ClaimTypes.Role, row.Role.ToString())
                 };
-                // NOVO: a instituição escolhida (claim) precisa sobreviver à recriação da identidade.
+                // Preserve a instituição selecionada ao atualizar os claims da sessão.
                 var institutionClaim = current.FindFirst(AuditActorAccessor.InstitutionClaim);
                 if (institutionClaim is not null) claims.Add(new Claim(institutionClaim.Type, institutionClaim.Value));
                 var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -220,7 +206,6 @@ builder.Services.AddAuthorization(options =>
 });
 builder.Services.AddCascadingAuthenticationState();
 
-// ───────────── Limite de tentativas nas rotas públicas de autenticação ─────────────
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -235,19 +220,14 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
-// ───────────── Banco de dados ─────────────
-// A fábrica cria contextos curtos (um por operação) para o painel Blazor; a API recebe um contexto por requisição.
-// ALTERADO (segurança): a senha do banco NÃO fica mais no código nem no appsettings.json. Antes havia um valor padrão com
-// senha aqui. Agora a conexão é obrigatória e vem de fora: em desenvolvimento por "dotnet user-secrets", em produção por
-// variável de ambiente (ConnectionStrings__DefaultConnection) ou cofre de segredos.
+// A conexão é obrigatória e deve vir de user-secrets ou de variáveis de ambiente em produção.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException(
         "ConnectionStrings:DefaultConnection não configurada. Em desenvolvimento rode, dentro da pasta EduAssess: " +
         "dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"Host=localhost;Port=5432;Database=eduassess;Username=postgres;Password=SUA_SENHA\". " +
         "Em produção use a variável de ambiente ConnectionStrings__DefaultConnection.");
-// ALTERADO: a fábrica agora tem escopo (um por circuito/requisição) para que cada contexto receba o IAuditActorAccessor
-// do próprio circuito, e o interceptor de auditoria saiba QUEM está salvando. Era Singleton.
+// Contextos com escopo preservam o ator da requisição/circuito no interceptor de auditoria.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditActorAccessor, AuditActorAccessor>();
 builder.Services.AddDbContextFactory<AppDbContext>(
@@ -255,7 +235,6 @@ builder.Services.AddDbContextFactory<AppDbContext>(
     ServiceLifetime.Scoped);
 builder.Services.AddScoped(sp => sp.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContext());
 
-// ───────────── Aplicação ─────────────
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddRazorComponents()
@@ -266,7 +245,6 @@ builder.Services.AddScoped<AccountRegistrationService>();
 builder.Services.AddScoped<AccountProfileService>();
 builder.Services.AddScoped<ContactService>();
 
-//Services
 builder.Services.AddScoped<INotaService, NotaService>();
 builder.Services.AddScoped<ICursoService, CursoService>();
 builder.Services.AddScoped<IDisciplinaService, DisciplinaService>();
@@ -275,14 +253,13 @@ builder.Services.AddScoped<IUnidadeService, UnidadeService>();
 builder.Services.AddScoped<IInstituicaoService, InstituicaoService>();
 builder.Services.AddScoped<IUsuarioInstituicaoService, UsuarioInstituicaoService>();
 builder.Services.AddScoped<ITurmaService, TurmaService>();
-builder.Services.AddScoped<AuditoriaService>();   // NOVO: histórico de atividades (somente leitura)
+builder.Services.AddScoped<AuditoriaService>();
 builder.Services.AddScoped<AuditoriaWebService>();
 builder.Services.AddScoped<PracticeResultService>();
-builder.Services.AddScoped<PersonalDataService>();   // NOVO (LGPD): exportar os próprios dados e anonimizar a conta
-builder.Services.AddScoped<StudentImportService>();   // NOVO: importação de alunos por CSV (tela /alunos/importar e API /importacao/alunos)
+builder.Services.AddScoped<PersonalDataService>();
+builder.Services.AddScoped<StudentImportService>();
 
-// NOVO: integração LTI 1.3 (Moodle). Desligada por padrão (Lti:Enabled = false): nesse caso nada abaixo é criado
-// e as rotas /lti/* respondem 404. Veja a seção Lti do appsettings.json e o README.
+// A integração LTI só cria suas dependências e rotas quando Lti:Enabled=true.
 var ltiOptions = builder.Configuration.GetSection("Lti").Get<LtiOptions>() ?? new LtiOptions();
 builder.Services.AddSingleton(ltiOptions);
 builder.Services.AddMemoryCache();
@@ -291,19 +268,15 @@ builder.Services.AddSingleton<LtiService>();
 if (ltiOptions.Enabled)
     builder.Services.AddSingleton(sp => LtiKeyStore.Create(ltiOptions, sp.GetRequiredService<IHostEnvironment>(), bootLogger));
 
-// ALTERADO (questões com IA): o IaQuestaoService nunca tinha sido registrado, então qualquer
-// rota que pedisse IIaQuestaoService falharia. AddHttpClient entrega um HttpClient já gerenciado
-// para ele; o timeout evita travar o painel se o Gemini demorar demais.
+// Limita a espera da API de IA para não bloquear indefinidamente o painel.
 builder.Services.AddHttpClient<IIaQuestaoService, IaQuestaoService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(60);
 });
 
-// NOVO: serviços usados pelas telas Blazor (banco de questões do professor e prática do aluno)
-// e armazenamento das fotos de perfil (com compressão).
 builder.Services.AddScoped<QuestaoWebService>();
 builder.Services.AddScoped<AvaliacaoWebService>();
-builder.Services.AddScoped<InstitutionWebService>();   // NOVO: tela "Instituição e unidades" (reaproveita as regras da API)   // provas e simulados (cartões de avaliações)
+builder.Services.AddScoped<InstitutionWebService>();
 builder.Services.AddSingleton<ImageStorageService>();
 
 builder.Services.AddEndpointsApiExplorer();
@@ -337,15 +310,13 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 var app = builder.Build();
 
-// NOVO: com proxy reverso, precisa ser o PRIMEIRO da fila (antes do redirecionamento HTTPS, do limite de tentativas e da autenticação).
+// Com proxy reverso, os cabeçalhos encaminhados devem ser processados antes das outras etapas.
 if (proxyEnabled) app.UseForwardedHeaders();
 
-// ALTERADO: o redirecionamento HTTPS agora ignora /health (monitores e balanceadores chamam por HTTP e tratam o redirecionamento
-// como falha). O trecho estava repetido logo abaixo; ficou só este.
+// O healthcheck permanece acessível por HTTP para monitores e balanceadores.
 app.UseWhen(c => !c.Request.Path.StartsWithSegments("/health"), branch => branch.UseHttpsRedirection());
 app.UseStaticFiles();
 
-// Pega o modo de execução (App, ApiOnly, Full)
 var appMode = builder.Configuration.GetValue<string>("APP_MODE") ?? "Full";
 
 if (!app.Environment.IsDevelopment())
@@ -361,8 +332,7 @@ app.UseRequestLocalization(new RequestLocalizationOptions()
 
 app.UseStaticFiles();
 
-// ALTERADO (segurança): o Swagger só fica ligado em Desenvolvimento. Antes ficava aberto também em produção. Para ligar em
-// produção (não recomendado) use Swagger:Enabled=true e proteja /swagger no proxy.
+// Em produção, o Swagger só é aberto quando Swagger:Enabled=true.
 if (appMode != "App" && (app.Environment.IsDevelopment() || builder.Configuration.GetValue("Swagger:Enabled", false)))
 {
     app.UseSwagger();
@@ -373,7 +343,7 @@ if (appMode != "App" && (app.Environment.IsDevelopment() || builder.Configuratio
     });
 }
 
-// Páginas 404 do painel (a API continua respondendo com status puro).
+// Rotas HTML retornam página 404; rotas da API preservam status HTTP puro.
 app.UseWhen(context => !ApiPaths.IsApi(context.Request.Path) && appMode != "ApiOnly",
     branch => branch.UseStatusCodePagesWithReExecute("/nao-encontrado"));
 
@@ -384,7 +354,7 @@ app.UseAntiforgery();
 
 app.MapControllers();
 
-// NOVO: verificação de saúde para balanceador/monitor. 200 = aplicação no ar e banco acessível; 503 = problema. Sem detalhes na resposta.
+// Healthcheck retorna 200 com banco acessível e 503 em caso de falha, sem expor detalhes.
 app.MapGet("/health", async (IDbContextFactory<AppDbContext> dbFactory, CancellationToken ct) =>
 {
     try
@@ -404,31 +374,28 @@ app.MatriculaRoutes();
 app.TurmaRoutes();
 app.DisciplinaRoutes();
 app.NotaRoutes();
-app.QuestaoRoutes();   // ALTERADO: faltava esta linha, por isso as rotas /questoes/* nem existiam.
+app.QuestaoRoutes();
 
-// NOVO (Global): Instituição, Unidades (prédios) e vínculo usuário x instituição/unidade.
-// Rotas criadas pela equipe e integradas aqui; veja os comentários em cada arquivo de rota.
+// Rotas globais de instituições, unidades e vínculos.
 app.InstituicaoRoutes();
 app.UnidadeRoutes();
 app.UsuarioInstituicaoRoutes();
-app.AuditoriaRoutes();   // NOVO: GET /auditoria (somente leitura)
-app.ImportRoutes();      // NOVO: POST /importacao/alunos (CSV)
-app.LtiRoutes();         // NOVO: /lti/login, /lti/launch, /lti/jwks, /lti/config (404 se Lti:Enabled = false)
+app.AuditoriaRoutes();
+app.ImportRoutes();
+app.LtiRoutes();
 
 if (appMode != "ApiOnly")
 {
     app.UiAuthRoutes();
-    app.PersonalDataRoutes();   // NOVO (LGPD): /ui/conta/meus-dados.json e /ui/conta/anonimizar
+    app.PersonalDataRoutes();
 
-    // NOVO: planilha modelo da importação de alunos (só gestão). BOM no início para o Excel abrir os acentos corretamente.
+    // Adiciona BOM para que a planilha CSV preserve os acentos no Excel.
     app.MapGet("/ui/modelo-importacao-alunos.csv", () =>
             Results.File(new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(StudentImportService.TemplateCsv())).ToArray(),
                 "text/csv; charset=utf-8", "modelo-importacao-alunos.csv"))
         .RequireAuthorization("Gestao");
 
-    // NOVO: devolve a foto de perfil. Exige login (as fotos não ficam em pasta pública).
-    // A URL sempre leva ?v=<versão>, então o navegador pode guardar a imagem "para sempre"
-    // e só baixa de novo quando a pessoa troca de foto.
+    // Fotos ficam fora da pasta pública e têm cache de longa duração por versão.
     app.MapGet("/ui/avatar/{id:guid}", (Guid id, string? t, ImageStorageService images, HttpContext http) =>
     {
         var path = string.Equals(t, "full", StringComparison.OrdinalIgnoreCase)
@@ -443,7 +410,6 @@ if (appMode != "ApiOnly")
     })
     .RequireAuthorization();
 
-    // NOVO: logotipo da instituição (exige login; a URL leva ?v=<versão> para o navegador atualizar o cache).
     app.MapGet("/ui/instituicao-logo/{id:guid}", (Guid id, ImageStorageService images, HttpContext http) =>
     {
         var path = images.LogoPath(id);
@@ -455,8 +421,7 @@ if (appMode != "ApiOnly")
     })
     .RequireAuthorization();
 
-    // Logotipo próprio da unidade. A imagem é armazenada fora de wwwroot e só é entregue a
-    // pessoas vinculadas à instituição da unidade (ou ao Admin da plataforma).
+    // A unidade só entrega o logotipo a usuários vinculados à instituição ou ao Admin.
     app.MapGet("/ui/unidade-logo/{id:guid}", async (Guid id, ImageStorageService images,
         IDbContextFactory<AppDbContext> dbFactory, HttpContext http) =>
     {
@@ -480,10 +445,6 @@ if (appMode != "ApiOnly")
         return Results.File(path, "image/webp");
     }).RequireAuthorization();
 
-    // ALTERADO: antes havia aqui um MapGet("/") que redirecionava para /login. Foi retirado:
-    // agora a própria página de login atende "/" (veja @page "/" em Login.razor). Assim abrir o
-    // site já mostra o login direto, sem depender de redirecionamento nem de cache do navegador.
-
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode();
 }
@@ -498,8 +459,7 @@ static class ApiPaths
     private static readonly string[] Prefixes =
         ["/auth", "/auditoria", "/importacao", "/health", "/cursos", "/turmas", "/matricula", "/disciplina", "/notas", "/questoes", "/instituicoes", "/unidades", "/usuario-instituicao", "/swagger"];
 
-    // Só conta como API quando há um subcaminho (ex.: /cursos/list). Os caminhos exatos /cursos, /turmas e /notas
-    // são páginas do painel.
+    // /cursos é uma página; /cursos/list é uma rota da API.
     public static bool IsApi(PathString path) =>
         Prefixes.Any(prefix => (path.Value ?? "").StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase));
 }

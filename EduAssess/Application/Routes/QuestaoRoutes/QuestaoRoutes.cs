@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EduAssess.Application.Routes
 {
+    /// <summary>Rotas HTTP de Questao.</summary>
     public static class QuestaoRoute
     {
         // ALTERADO: criei este método para montar a resposta em um só lugar.
@@ -54,6 +55,8 @@ namespace EduAssess.Application.Routes
                     StringComparison.OrdinalIgnoreCase));
         }
 
+        /// <summary>Registra as rotas HTTP da aplicação.</summary>
+        /// <param name="app">Aplicação web em que os endpoints são registrados.</param>
         public static void QuestaoRoutes(this WebApplication app)
         {
             var route = app.MapGroup("questoes")
@@ -134,7 +137,7 @@ namespace EduAssess.Application.Routes
                         resposta = ToResponse(questao, (await QuestaoSeloService.CarregarAsync(context, [questao.Id], false)).GetValueOrDefault(questao.Id) ?? new())
                     });
                 })
-                .RequireAuthorization("Docencia");
+                .RequireAuthorization("Docencia").WithSummary("Cadastra questões com os dados recebidos.");
 
             // ───────────── NOVO: gerar questões com a IA (Gemini) ─────────────
             // Fluxo igual ao do PreparaEdu: o professor pede, REVISA o que a IA escreveu e só
@@ -221,7 +224,7 @@ namespace EduAssess.Application.Routes
                         questoes = modelos.Select(q => ToResponse(q)).ToList()
                     });
                 })
-                .RequireAuthorization("Docencia");
+                .RequireAuthorization("Docencia").WithSummary("Gera questões com IA para revisão; o salvamento depende do parâmetro recebido.").WithDescription("Por padrão, retorna uma prévia sem persistir as questões; com salvar=true, grava as questões geradas.");
 
             // ───────────── Buscar uma questão ─────────────
             // ALTERADO: esta rota não tinha RequireAuthorization, ou seja, qualquer pessoa na
@@ -243,7 +246,7 @@ namespace EduAssess.Application.Routes
                         resposta = ToResponse(questao, (await QuestaoSeloService.CarregarAsync(context, [questao.Id], false)).GetValueOrDefault(questao.Id) ?? new())
                     });
                 })
-                .RequireAuthorization("Docencia");
+                .RequireAuthorization("Docencia").WithSummary("Consulta a questão identificada, incluindo os selos associados.");
 
             // ───────────── Atualizar uma questão ─────────────
             route.MapPut("update{id:guid}",
@@ -319,12 +322,12 @@ namespace EduAssess.Application.Routes
                         resposta = ToResponse(questao, (await QuestaoSeloService.CarregarAsync(context, [questao.Id], false)).GetValueOrDefault(questao.Id) ?? new())
                     });
                 })
-                .RequireAuthorization("Docencia");
+                .RequireAuthorization("Docencia").WithSummary("Atualiza questões conforme os dados recebidos.");
 
             // ───────────── NOVO: catálogo de selos ─────────────
             route.MapGet("selos/tipos", async (AppDbContext context, CancellationToken ct) =>
                 Results.Ok(await QuestaoSeloService.ListarTiposAsync(context, ct)))
-                .RequireAuthorization("Docencia");
+                .RequireAuthorization("Docencia").WithSummary("Lista os tipos de selo disponíveis no catálogo.");
 
             // Novo tipo de selo no futuro = uma linha no catálogo (só Admin). Os formulários se adaptam sozinhos.
             route.MapPost("selos/tipos", async (SeloTipoRequest req, AppDbContext context) =>
@@ -347,7 +350,7 @@ namespace EduAssess.Application.Routes
                 await context.SaveChangesAsync();
                 return Results.Ok(new { message = "Tipo de selo criado.", id = tipo.Id });
             })
-            .RequireAuthorization("Admin");
+            .RequireAuthorization("Admin").WithSummary("Cadastra um tipo de selo no catálogo.");
 
             // ───────────── Apagar (desativar) uma questão ─────────────
             route.MapDelete("delete{id:guid}",
@@ -375,7 +378,7 @@ namespace EduAssess.Application.Routes
                     await context.SaveChangesAsync();
                     return Results.Ok(new { message = "Questão apagada com sucesso" });
                 })
-                .RequireAuthorization("Docencia");
+                .RequireAuthorization("Docencia").WithSummary("Desativa ou remove questões conforme o identificador informado.");
 
             // ───────────── Listar questões ─────────────
             // ALTERADO: a policy era "Docente", que NÃO existe no Program.cs (a correta é
@@ -401,7 +404,7 @@ namespace EduAssess.Application.Routes
                     var questoes = await consulta.OrderBy(q => q.Assunto).ToListAsync();
                     return Results.Ok(questoes.Select(q => ToResponse(q)).ToList());
                 })
-                .RequireAuthorization("Docencia");
+                .RequireAuthorization("Docencia").WithSummary("Desativa a questão identificada.");
         }
     }
 }

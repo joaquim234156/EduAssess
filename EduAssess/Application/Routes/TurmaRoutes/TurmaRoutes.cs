@@ -7,8 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EduAssess.Application.Routes
 {
+    /// <summary>Rotas HTTP de Turma.</summary>
     public static class TurmaRoute
     {
+        /// <summary>Registra as rotas HTTP da aplicação.</summary>
+        /// <param name="app">Aplicação web em que os endpoints são registrados.</param>
         public static void TurmaRoutes(this WebApplication app)
         {
             var route = app.MapGroup("turmas").WithTags("Turmas");
@@ -32,7 +35,7 @@ namespace EduAssess.Application.Routes
                     await context.Turmas.AddAsync(turma);
                     await context.SaveChangesAsync();
                     return Results.Ok(new { message = "Turma criada com sucesso", turmaId = turma.Id });
-                }).RequireAuthorization("Gestao");
+                }).RequireAuthorization("Gestao").WithSummary("Cadastra turmas com os dados recebidos.");
 
             route.MapGet("list",
                 async (AppDbContext context) =>
@@ -43,14 +46,14 @@ namespace EduAssess.Application.Routes
                         .Select(t => new TurmaResponseDTO(t.Id, t.Nome, t.CursoId, t.ProfessorId, t.Periodo, t.Ativa))
                         .ToListAsync();
                     return Results.Ok(turmas);
-                }).RequireAuthorization("Gestao");
+                }).RequireAuthorization("Gestao").WithSummary("Lista turmas disponíveis para o perfil autenticado.");
 
             route.MapGet("list/professor/{professorId:guid}",
                 async (Guid professorId, ITurmaService turmaService) =>
                 {
                     var turmas = await turmaService.ListarTurmasPorProfessorAsync(professorId);
                     return Results.Ok(new { message = "Lista de turmas do professor", turmas });
-                }).RequireAuthorization("Admin");
+                }).RequireAuthorization("Admin").WithSummary("Lista as turmas do professor informado.");
 
 
             route.MapGet("get/{id:guid}",
@@ -65,7 +68,7 @@ namespace EduAssess.Application.Routes
                         message = "Turma encontrada",
                         turma = new { turma.Id, turma.Nome, turma.CursoId, turma.ProfessorId, turma.Periodo }
                     });
-                }).RequireAuthorization("Admin");
+                }).RequireAuthorization("Admin").WithSummary("Consulta turmas pelo identificador informado.");
 
             route.MapPut("update/{id:guid}",
                 async (Guid id, TurmaRequestPut req, AppDbContext context, ITurmaService turmaService) =>
@@ -93,7 +96,7 @@ namespace EduAssess.Application.Routes
                         return Results.NotFound(new { message = "Turma não existente" });
                     var updatedTurma = await turmaService.AtualizarTurmaAsync(id, req);
                     return Results.Ok(new { message = "Turma atualizada com sucesso", turmaId = updatedTurma.IdTurma });
-                }).RequireAuthorization("Admin");
+                }).RequireAuthorization("Admin").WithSummary("Atualiza turmas conforme os dados recebidos.");
 
             route.MapDelete("delete/{id:guid}",
                 async (Guid id, AppDbContext context, ITurmaService turmaService) =>
@@ -105,7 +108,7 @@ namespace EduAssess.Application.Routes
                     if (!deleted)
                         return Results.BadRequest(new { message = "Erro ao deletar a turma" });
                     return Results.Ok(new { message = "Turma deletada com sucesso" });
-                }).RequireAuthorization("Admin");
+                }).RequireAuthorization("Admin").WithSummary("Desativa ou remove turmas conforme o identificador informado.");
 
             route.MapPut("activate/{id:guid}",
                 async (Guid id, AppDbContext context, ITurmaService turmaService) =>
@@ -117,7 +120,7 @@ namespace EduAssess.Application.Routes
                     if (!activated)
                         return Results.BadRequest(new { message = "Erro ao ativar a turma" });
                     return Results.Ok(new { message = "Turma ativada com sucesso" });
-                }).RequireAuthorization("Admin");
+                }).RequireAuthorization("Admin").WithSummary("Ativa turmas conforme o identificador informado.");
         }
     }
 }

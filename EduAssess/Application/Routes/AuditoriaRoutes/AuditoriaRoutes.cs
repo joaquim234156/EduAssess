@@ -14,6 +14,8 @@ namespace EduAssess.Application.Routes
     /// </summary>
     public static class AuditoriaRoute
     {
+        /// <summary>Registra as rotas HTTP da aplicação.</summary>
+        /// <param name="app">Aplicação web em que os endpoints são registrados.</param>
         public static void AuditoriaRoutes(this WebApplication app)
         {
             var route = app.MapGroup("auditoria").WithTags("Auditoria");

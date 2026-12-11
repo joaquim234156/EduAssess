@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EduAssess.Application.Routes.LtiRoutes;
 
 /// <summary>
-/// NOVO — rotas do LTI 1.3 (integração com Moodle). Todas respondem 404 enquanto Lti:Enabled for false.
+///   rotas do LTI 1.3 (integração com Moodle). Todas respondem 404 enquanto Lti:Enabled for false.
 ///   /lti/config  (GET)       valores para colar na tela "Ferramenta externa" do Moodle
 ///   /lti/jwks    (GET)       chave pública da ferramenta
 ///   /lti/login   (GET|POST)  passo 1 do fluxo (OIDC login initiation)
@@ -25,6 +25,8 @@ namespace EduAssess.Application.Routes.LtiRoutes;
 /// </summary>
 public static class LtiRoute
 {
+    /// <summary>Registra as rotas HTTP da aplicação.</summary>
+    /// <param name="app">Aplicação web em que os endpoints são registrados.</param>
     public static void LtiRoutes(this WebApplication app)
     {
         var opt = app.Services.GetRequiredService<LtiOptions>();
@@ -32,14 +34,14 @@ public static class LtiRoute
 
         if (!opt.Enabled)
         {
-            group.MapGet("{**rest}", () => Results.NotFound());
-            group.MapPost("{**rest}", () => Results.NotFound()).DisableAntiforgery();
+            group.MapGet("{**rest}", () => Results.NotFound()).WithSummary("Retorna 404 quando a integração LTI está desativada.");
+            group.MapPost("{**rest}", () => Results.NotFound()).DisableAntiforgery().WithSummary("Retorna 404 quando a integração LTI está desativada.");
             return;
         }
 
         string BaseUrl(HttpContext http) => (string.IsNullOrWhiteSpace(opt.BaseUrl) ? $"{http.Request.Scheme}://{http.Request.Host}" : opt.BaseUrl).TrimEnd('/');
 
-        group.MapGet("jwks", (LtiKeyStore keys) => Results.Json(keys.PublicJwks()));
+        group.MapGet("jwks", (LtiKeyStore keys) => Results.Json(keys.PublicJwks())).WithSummary("Fornece o conjunto de chaves públicas da integração LTI.");
 
         group.MapGet("config", (HttpContext http, LtiKeyStore keys) =>
         {
@@ -53,9 +55,8 @@ public static class LtiRoute
                 public_keyset_url = b + "/lti/jwks",
                 observacao = "Cole estes valores em Moodle > Administração > Plugins > Ferramenta externa > Gerenciar ferramentas (LTI 1.3). Depois copie client_id, deployment_id e as URLs do Moodle para a seção Lti:Platforms do appsettings."
             });
-        });
+        }).WithSummary("Fornece as URLs e os valores de configuração para cadastrar a ferramenta LTI.");
 
-        // Passo 1. O Moodle envia GET ou POST (form) conforme a configuração.
         async Task<IResult> Login(HttpContext http, LtiService lti)
         {
             var values = http.Request.HasFormContentType
@@ -70,10 +71,9 @@ public static class LtiRoute
             }
             catch (LtiException ex) { return ErrorPage(ex.Message, 400); }
         }
-        group.MapGet("login", Login).RequireRateLimiting("public-auth");
-        group.MapPost("login", Login).DisableAntiforgery().RequireRateLimiting("public-auth");
+        group.MapGet("login", Login).RequireRateLimiting("public-auth").WithSummary("Inicia a autenticação LTI a partir dos parâmetros do Moodle.");
+        group.MapPost("login", Login).DisableAntiforgery().RequireRateLimiting("public-auth").WithSummary("Inicia a autenticação LTI a partir dos dados de formulário do Moodle.");
 
-        // Passo 3.
         group.MapPost("launch", async (HttpContext http, LtiService lti, IDbContextFactory<AppDbContext> dbFactory, AuditoriaService audit) =>
         {
             var form = await http.Request.ReadFormAsync();
@@ -138,7 +138,7 @@ public static class LtiRoute
                 target = t.PathAndQuery;
 
             return Results.Redirect(target);
-        }).DisableAntiforgery().RequireRateLimiting("public-auth");
+        }).DisableAntiforgery().RequireRateLimiting("public-auth").WithSummary("Valida o lançamento LTI e inicia a sessão do usuário elegível.");
     }
 
     private static async Task<Guid?> ResolveInstitutionAsync(AppDbContext db, Guid userId, Guid? preferred)

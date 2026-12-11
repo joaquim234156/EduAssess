@@ -6,8 +6,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EduAssess.Application.Routes
 {
+    /// <summary>Rotas HTTP de Nota.</summary>
     public static class NotaRoute
     {
+        /// <summary>Registra as rotas HTTP da aplicação.</summary>
+        /// <param name="app">Aplicação web em que os endpoints são registrados.</param>
         public static void NotaRoutes(this WebApplication app)
         {
             var route = app.MapGroup("notas").WithTags("Notas");
@@ -47,20 +50,20 @@ namespace EduAssess.Application.Routes
                 {
                     return Results.BadRequest(new { message = ex.Message });
                 }
-            }).RequireAuthorization("Docencia");
+            }).RequireAuthorization("Docencia").WithSummary("Cadastra notas com os dados recebidos.");
 
             route.MapGet("listar", async (INotaService notaService) =>
             {
                 var notas = await notaService.ListarTodasAsync();
                 return Results.Ok(notas);
-            }).RequireAuthorization("Gestao");
+            }).RequireAuthorization("Gestao").WithSummary("Lista notas disponíveis para o perfil autenticado.");
 
             route.MapGet("minhas", async (INotaService notaService, ClaimsPrincipal principal) =>
             {
                 if (!Guid.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
                     return Results.Unauthorized();
                 return Results.Ok(await notaService.ObterNotasDoAlunoAsync(userId));
-            }).RequireAuthorization();
+            }).RequireAuthorization().WithSummary("Lista as notas do usuário autenticado.");
 
             route.MapGet("aluno/{idMatricula:guid}", async (Guid idMatricula, INotaService notaService, AppDbContext context, ClaimsPrincipal principal) =>
             {
@@ -79,7 +82,7 @@ namespace EduAssess.Application.Routes
                     return Results.NotFound(new { mensagem = "Nenhuma nota encontrada para esta matrícula." });
 
                 return Results.Ok(notasDoAluno);
-            }).RequireAuthorization();
+            }).RequireAuthorization().WithSummary("Lista as notas da matrícula informada.");
 
             route.MapPut("atualizar/{id:guid}", async (Guid id, NotaRequest req, INotaService notaService) =>
             {
@@ -87,7 +90,7 @@ namespace EduAssess.Application.Routes
                     return Results.BadRequest(errors);
                 var notaAtualizada = await notaService.AtualizarNotaAsync(id, req);
                 return Results.Ok(notaAtualizada);
-            }).RequireAuthorization("Professor");
+            }).RequireAuthorization("Professor").WithSummary("Atualiza notas conforme os dados recebidos.");
 
             route.MapDelete("deletar/{id:guid}", async (Guid id, INotaService notaService) =>
             {
@@ -95,7 +98,7 @@ namespace EduAssess.Application.Routes
                 if (!sucesso)
                     return Results.NotFound(new { mensagem = "Nota não encontrada ou já deletada." });
                 return Results.Ok(new { mensagem = "Nota deletada com sucesso." });
-            }).RequireAuthorization("Professor");
+            }).RequireAuthorization("Professor").WithSummary("Desativa ou remove notas conforme o identificador informado.");
         }
     }
 }

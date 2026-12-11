@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EduAssess.Application.Routes.UsuarioInstituicaoRoutes;
 
+/// <summary>Rotas HTTP de UsuarioInstituicao.</summary>
 public static class UsuarioInstituicaoRoute
 {
     /// <summary>
@@ -43,7 +44,7 @@ public static class UsuarioInstituicaoRoute
             catch (KeyNotFoundException ex) { return Results.NotFound(new { message = ex.Message }); }
             catch (ArgumentException ex) { return Results.BadRequest(new { message = ex.Message }); }
             catch (InvalidOperationException ex) { return Results.Conflict(new { message = ex.Message }); }
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Vincula o usuário à instituição informada.");
 
         route.MapPut("atualizar", async (UsuarioInstituicaoRequestPut req, IUsuarioInstituicaoService service,
             AppDbContext db, ClaimsPrincipal user) =>
@@ -57,7 +58,7 @@ public static class UsuarioInstituicaoRoute
             }
             catch (KeyNotFoundException ex) { return Results.NotFound(new { message = ex.Message }); }
             catch (ArgumentException ex) { return Results.BadRequest(new { message = ex.Message }); }
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Atualiza vínculos de usuários a instituições conforme os dados recebidos.");
 
         route.MapGet("verificar-vinculo", async (Guid usuarioId, Guid instituicaoId,
             IUsuarioInstituicaoService service, AppDbContext db, ClaimsPrincipal user) =>
@@ -65,7 +66,7 @@ public static class UsuarioInstituicaoRoute
             if (!await CanManageInstitutionAsync(db, user, instituicaoId)) return Results.NotFound();
             var linked = await service.VerificarVinculoUsuarioInstituicaoAsync(usuarioId, instituicaoId);
             return Results.Ok(new { vinculado = linked });
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Verifica o vínculo do usuário com a instituição informada.");
 
         route.MapDelete("desvincular", async (Guid usuarioId, Guid instituicaoId,
             IUsuarioInstituicaoService service, AppDbContext db, ClaimsPrincipal user) =>
@@ -74,7 +75,7 @@ public static class UsuarioInstituicaoRoute
             var result = await service.DesvincularUsuarioInstituicaoAsync(usuarioId, instituicaoId);
             return result ? Results.Ok(new { message = "Usuário desvinculado da instituição com sucesso." })
                 : Results.NotFound(new { message = "Vínculo não encontrado." });
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Encerra o vínculo do usuário com a instituição informada.");
 
         route.MapGet("listar-instituicoes-por-usuario", async (Guid usuarioId, IUsuarioInstituicaoService service,
             AppDbContext db, ClaimsPrincipal user) =>
@@ -89,14 +90,14 @@ public static class UsuarioInstituicaoRoute
 
             var linked = await service.ListarInstituicoesPorUsuarioAsync(usuarioId);
             return Results.Ok(new { instituicoes = linked.Where(allowed.Contains) });
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Lista as instituições vinculadas ao usuário informado.");
 
         route.MapGet("listar-usuarios-por-instituicao", async (Guid instituicaoId, IUsuarioInstituicaoService service,
             AppDbContext db, ClaimsPrincipal user) =>
         {
             if (!await CanManageInstitutionAsync(db, user, instituicaoId)) return Results.Forbid();
             return Results.Ok(new { usuarios = await service.ListarUsuariosPorInstituicaoAsync(instituicaoId) });
-        }).RequireAuthorization("Gestao");
+        }).RequireAuthorization("Gestao").WithSummary("Lista os usuários vinculados à instituição informada.");
     }
 
     private static Guid GetUserId(ClaimsPrincipal user) =>

@@ -7,8 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EduAssess.Application.Routes
 {
+    /// <summary>Rotas HTTP de Cursos.</summary>
     public static class CursosRoute
     {
+        /// <summary>Registra as rotas HTTP da aplicação.</summary>
+        /// <param name="app">Aplicação web em que os endpoints são registrados.</param>
         public static void CursosRoutes(this WebApplication app)
         {
             var route = app.MapGroup("cursos").WithTags("Cursos");
@@ -28,7 +31,7 @@ namespace EduAssess.Application.Routes
                     await context.SaveChangesAsync();
 
                     return Results.Ok(new { message = "Curso criado com sucesso", cursoId = curso.Id });
-                }).RequireAuthorization("Gestao");
+                }).RequireAuthorization("Gestao").WithSummary("Cadastra cursos com os dados recebidos.");
 
             route.MapGet("list",
                 async (AppDbContext context) =>
@@ -39,28 +42,28 @@ namespace EduAssess.Application.Routes
                         .Select(c => new CursoResponseDTO(c.Id, c.Nome, c.Descricao, c.DuracaoEmAnos, c.Ativo))
                         .ToListAsync();
                     return Results.Ok(cursos);
-                }).RequireAuthorization("Gestao");
+                }).RequireAuthorization("Gestao").WithSummary("Lista cursos disponíveis para o perfil autenticado.");
 
             route.MapGet("listDemo",
                 async (ICursoService CursoService) =>
                 {
                     var cursos = await CursoService.ListarCursosAsync();
                     return Results.Ok(new { message = "Cursos listados com sucesso", cursos });
-                }).RequireAuthorization("Admin");
+                }).RequireAuthorization("Admin").WithSummary("Lista cursos disponíveis para o perfil autenticado.");
 
             route.MapGet("list/ativos",
                 async (ICursoService CursoService) =>
                 {
                     var cursos = await CursoService.ListarCursosAtivosAsync();
                     return Results.Ok(new { message = "Cursos ativos listados com sucesso", cursos });
-                }).RequireAuthorization("Admin");
+                }).RequireAuthorization("Admin").WithSummary("Lista cursos ativos.");
 
             route.MapGet("list/inativos",
                 async (ICursoService CursoService) =>
                 {
                     var cursos = await CursoService.ListarCursosInativosAsync();
                     return Results.Ok(new { message = "Cursos inativos listados com sucesso", cursos });
-                }).RequireAuthorization("Admin");
+                }).RequireAuthorization("Admin").WithSummary("Lista cursos inativos.");
 
             route.MapPut("update/{id:guid}",
                 async (Guid id, CursoRequest req, AppDbContext context) =>
@@ -83,7 +86,7 @@ namespace EduAssess.Application.Routes
                         message = "Curso atualizado com sucesso",
                         curso = new { curso.Id, curso.Nome, curso.Descricao, curso.DuracaoEmAnos }
                     });
-                }).RequireAuthorization("Gestao");
+                }).RequireAuthorization("Gestao").WithSummary("Atualiza cursos conforme os dados recebidos.");
 
             route.MapDelete("delete/{id:Guid}",
                 async (Guid id, ICursoService cursoService) =>
@@ -94,7 +97,7 @@ namespace EduAssess.Application.Routes
                         return Results.NotFound(new { message = "Curso não encontrada" });
                     }
                     return Results.Ok(new { message = "Curso deletado com sucesso" });
-                }).RequireAuthorization("Admin");
+                }).RequireAuthorization("Admin").WithSummary("Desativa ou remove cursos conforme o identificador informado.");
 
 
             route.MapPut("ativar/{id:guid}",
@@ -104,7 +107,7 @@ namespace EduAssess.Application.Routes
                    if (!enable)
                        return Results.NotFound(new { message = "Curso não encontrado ou já ativo" });
                    return Results.Ok(new { message = "Curso ativado com sucesso" });
-               }).RequireAuthorization("Admin");
+               }).RequireAuthorization("Admin").WithSummary("Ativa cursos conforme o identificador informado.");
 
             route.MapGet("get/{nome}",
                 async (string nome, AppDbContext context) =>
@@ -118,7 +121,7 @@ namespace EduAssess.Application.Routes
                         message = "Curso encontrado com sucesso",
                         curso = new { curso.Id, curso.Nome, curso.Descricao, curso.DuracaoEmAnos }
                     });
-                }).RequireAuthorization("Gestao");
+                }).RequireAuthorization("Gestao").WithSummary("Consulta os dados do curso identificado pela rota.");
 
             route.MapGet("get/{id:guid}",
                 async (Guid id, ICursoService CursoService) =>
@@ -137,7 +140,7 @@ namespace EduAssess.Application.Routes
                             curso.DuracaoEmAnos
                         }
                     });
-                }).RequireAuthorization("Admin");
+                }).RequireAuthorization("Admin").WithSummary("Consulta os dados do curso identificado pela rota.");
         }
     }
 }

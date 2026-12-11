@@ -1,5 +1,7 @@
+/// <summary>Contém modelos e classificações compartilhados entre instituições.</summary>
 namespace EduAssess.Models.Global
 {
+    /// <summary>Ações registradas no histórico de auditoria.</summary>
     public enum AcaoAuditoria
     {
         Criacao = 1,
@@ -17,6 +19,7 @@ namespace EduAssess.Models.Global
         Anonimizacao = 13,        // NOVO (LGPD): a pessoa pediu a anonimização da própria conta
     }
 
+    /// <summary>Categorias dos eventos de auditoria.</summary>
     public enum CategoriaAuditoria
     {
         Gestao = 1,       // cadastros, turmas, matrículas, notas, instituição
@@ -34,8 +37,17 @@ namespace EduAssess.Models.Global
     /// </summary>
     public class RegistroAuditoriaModel
     {
+        /// <summary>Inicializa uma instância para materialização pelo Entity Framework.</summary>
         protected RegistroAuditoriaModel() { }
 
+        /// <summary>Cria uma instância de RegistroAuditoriaModel com os dados informados.</summary>
+        /// <param name="acao">Ação registrada.</param>
+        /// <param name="categoria">Categoria do evento.</param>
+        /// <param name="entidade">Nome da entidade relacionada.</param>
+        /// <param name="atorId">Identificador da pessoa que realizou a ação.</param>
+        /// <param name="atorNome">Nome da pessoa que realizou a ação.</param>
+        /// <param name="atorPerfil">Perfil de quem realizou a ação.</param>
+        /// <param name="instituicaoId">Identificador da instituição.</param>
         public RegistroAuditoriaModel(AcaoAuditoria acao, CategoriaAuditoria categoria, string entidade,
             Guid? atorId, string atorNome, string atorPerfil, Guid? instituicaoId)
         {
@@ -50,24 +62,45 @@ namespace EduAssess.Models.Global
             InstituicaoId = instituicaoId;
         }
 
+        /// <summary>Identificador único do registro.</summary>
         public Guid Id { get; private set; }
+        /// <summary>Data e hora em que o evento ocorreu.</summary>
         public DateTime OcorridoEm { get; private set; }
+        /// <summary>Ação realizada.</summary>
         public AcaoAuditoria Acao { get; private set; }
+        /// <summary>Categoria do evento.</summary>
         public CategoriaAuditoria Categoria { get; private set; }
+        /// <summary>Nome da entidade relacionada ao evento.</summary>
         public string Entidade { get; private set; } = string.Empty;
+        /// <summary>Identificador da entidade relacionada ao evento.</summary>
         public string? EntidadeId { get; private set; }
+        /// <summary>Rótulo legível da entidade relacionada ao evento.</summary>
         public string? EntidadeRotulo { get; private set; }
+        /// <summary>Detalhes adicionais da avaliação.</summary>
         public string? Detalhes { get; private set; }
+        /// <summary>Identificador da pessoa que realizou a ação.</summary>
         public Guid? AtorId { get; private set; }
+        /// <summary>Nome da pessoa que realizou a ação.</summary>
         public string AtorNome { get; private set; } = string.Empty;
+        /// <summary>Perfil da pessoa que realizou a ação.</summary>
         public string AtorPerfil { get; private set; } = string.Empty;
+        /// <summary>Identificador da instituição relacionada.</summary>
         public Guid? InstituicaoId { get; private set; }
         /// <summary>Professor dono da turma/conteúdo envolvido: é por ele que o professor enxerga o próprio histórico.</summary>
         public Guid? ProfessorResponsavelId { get; private set; }
         /// <summary>Aluno de quem é a atividade (testes, questões respondidas, notas).</summary>
         public Guid? AlunoId { get; private set; }
+        /// <summary>Endereço IP associado à ação.</summary>
         public string? Ip { get; private set; }
 
+        /// <summary>Define informações complementares do registro de auditoria.</summary>
+        /// <param name="entidadeId">Valor de entidade id utilizado na operação.</param>
+        /// <param name="rotulo">Rótulo legível da entidade.</param>
+        /// <param name="detalhes">Detalhes adicionais.</param>
+        /// <param name="professorId">Identificador do professor.</param>
+        /// <param name="alunoId">Valor de aluno id utilizado na operação.</param>
+        /// <param name="ip">Endereço IP associado à ação.</param>
+        /// <returns>Resultado da operação.</returns>
         public RegistroAuditoriaModel Com(string? entidadeId = null, string? rotulo = null, string? detalhes = null,
             Guid? professorId = null, Guid? alunoId = null, string? ip = null)
         {
