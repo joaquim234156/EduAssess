@@ -1,7 +1,12 @@
 namespace EduAssess.Application.DTOs.UsuarioInstituicao
 {
-    // ALTERADO: ganhou UnidadeId (opcional), a unidade/prédio em que a pessoa fica lotada.
-    // Papel aceita "Aluno", "Professor" ou "Gestor".
+    /// <summary>
+    /// Representa os dados de entrada para usuario instituicao.
+    /// </summary>
+    /// <param name="UsuarioId">identificador do usuário.</param>
+    /// <param name="InstituicaoId">identificador da instituição.</param>
+    /// <param name="Papel">papel do usuário na instituição.</param>
+    /// <param name="UnidadeId">identificador da unidade.</param>
     public record UsuarioInstituicaoRequest
         (
             Guid UsuarioId,

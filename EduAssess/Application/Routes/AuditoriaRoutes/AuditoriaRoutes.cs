@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace EduAssess.Application.Routes
 {
     /// <summary>
-    /// NOVO: histórico de atividades pela API. SOMENTE LEITURA: só existem GETs; não há POST/PUT/DELETE
+    /// histórico de atividades pela API. SOMENTE LEITURA: só existem GETs; não há POST/PUT/DELETE
     /// para registros de auditoria. Rota: GET /auditoria/list (o caminho exato /auditoria é página do painel). O escopo por perfil é aplicado no AuditoriaService (backend).
     /// </summary>
     public static class AuditoriaRoute

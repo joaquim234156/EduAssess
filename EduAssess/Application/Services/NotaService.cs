@@ -7,15 +7,30 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EduAssess.Application.Services
 {
+    /// <summary>
+    /// Implementa as operações de gerenciamento de nota.
+    /// </summary>
     public class NotaService : INotaService
     {
         private readonly AppDbContext _context;
 
+        /// <summary>
+        /// Inicializa uma instância de NotaService.
+        /// </summary>
+        /// <param name="context">contexto de acesso aos dados.</param>
         public NotaService(AppDbContext context)
         {
             _context = context;
         }
 
+        /// <summary>
+        /// Registra nota.
+        /// </summary>
+        /// <param name="req">dados recebidos para a operação.</param>
+        /// <param name="professorId">identificador do professor.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="ArgumentException">Quando os dados fornecidos são inválidos.</exception>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<NotaResponseDTO> RegistrarNotaAsync(NotaRequest req, Guid professorId)
         {
             if (req.idMatricula == Guid.Empty)
@@ -51,6 +66,11 @@ namespace EduAssess.Application.Services
             return ToDto(nota);
         }
 
+        /// <summary>
+        /// Obtém notas por matricula.
+        /// </summary>
+        /// <param name="idMatricula">identificador da matrícula.</param>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<NotaResponseDTO>> ObterNotasPorMatriculaAsync(Guid idMatricula)
         {
             var notas = await _context.Notas.AsNoTracking()
@@ -60,6 +80,11 @@ namespace EduAssess.Application.Services
             return notas.Select(ToDto).ToList();
         }
 
+        /// <summary>
+        /// Obtém notas do aluno.
+        /// </summary>
+        /// <param name="idAluno">identificador do aluno.</param>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<NotaResponseDTO>> ObterNotasDoAlunoAsync(Guid idAluno)
         {
             var notas = await _context.Notas.AsNoTracking()
@@ -69,6 +94,10 @@ namespace EduAssess.Application.Services
             return notas.Select(ToDto).ToList();
         }
 
+        /// <summary>
+        /// Lista todas.
+        /// </summary>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<NotaResponseDTO>> ListarTodasAsync()
         {
             var notas = await _context.Notas.AsNoTracking()
@@ -86,6 +115,13 @@ namespace EduAssess.Application.Services
             nota.Valor,
             nota.DataLancamento);
 
+        /// <summary>
+        /// Atualiza nota.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <param name="req">dados recebidos para a operação.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<NotaResponseDTO> AtualizarNotaAsync(Guid id, NotaRequest req)
         {
             var nota = await _context.Notas.FindAsync(id);
@@ -98,6 +134,12 @@ namespace EduAssess.Application.Services
             return ToDto(nota);
         }
 
+        /// <summary>
+        /// Remove ou desativa nota.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <returns>Indica se a operação foi concluída com sucesso.</returns>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<bool> DeletarNotaAsync(Guid id)
         {
             var nota = await _context.Notas.FindAsync(id);

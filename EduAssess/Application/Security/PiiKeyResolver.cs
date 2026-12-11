@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace EduAssess.Application.Security;
 
 /// <summary>
-/// NOVO: descobre as chaves de criptografia de dados pessoais, no mesmo espírito do JwtSecretResolver.
+/// descobre as chaves de criptografia de dados pessoais, no mesmo espírito do JwtSecretResolver.
 ///  • Produção: Pii:EncryptionKey e Pii:IndexKey são OBRIGATÓRIAS (variáveis Pii__EncryptionKey e Pii__IndexKey ou cofre
 ///    de segredos). Cada uma é base64 de 32 bytes aleatórios. Gere com:  openssl rand -base64 32
 ///  • Desenvolvimento: se faltarem, gera as duas uma única vez e guarda em App_Data/dev-pii-keys.json (pasta fora do Git).

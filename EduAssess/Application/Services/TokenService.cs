@@ -7,8 +7,17 @@ using System.Text;
 
 namespace EduAssess.Application.Services
 {
+    /// <summary>
+    /// Gera tokens de autenticação para usuários.
+    /// </summary>
     public class TokenService
     {
+        /// <summary>
+        /// Gera token.
+        /// </summary>
+        /// <param name="user">Usuário para o qual o token será gerado.</param>
+        /// <param name="secretKey">chave usada para assinar o token.</param>
+        /// <returns>Texto resultante da operação.</returns>
         public static string GenerateToken(UserModel user, string secretKey)
         {
             var tokenHandler = new JwtSecurityTokenHandler();

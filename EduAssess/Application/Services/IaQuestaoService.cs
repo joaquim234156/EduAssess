@@ -10,18 +10,30 @@ namespace EduAssess.Application.Services
 {
     // Exceção própria: permite à rota diferenciar "a IA falhou"
     // de um erro qualquer do sistema.
-    // ALTERADO: agora carrega o código HTTP que a rota deve devolver
-    // (429 = limite da cota, 503 = IA não configurada, 502 = falha da IA).
+    /// <summary>
+    /// Representa uma falha na geração de questões por inteligência artificial e o código HTTP correspondente.
+    /// </summary>
     public class IaQuestaoException : Exception
     {
+        /// <summary>
+        /// código HTTP associado ao erro.
+        /// </summary>
         public int StatusCode { get; }
 
+        /// <summary>
+        /// Inicializa uma instância de IaQuestaoException.
+        /// </summary>
+        /// <param name="message">mensagem descritiva do erro.</param>
+        /// <param name="statusCode">código HTTP associado ao erro.</param>
         public IaQuestaoException(string message, int statusCode = 502) : base(message)
         {
             StatusCode = statusCode;
         }
     }
 
+    /// <summary>
+    /// Implementa a geração de questões com inteligência artificial.
+    /// </summary>
     public class IaQuestaoService : IIaQuestaoService
     {
         private const int MaxQuestoes = 10;
@@ -45,6 +57,12 @@ namespace EduAssess.Application.Services
         private readonly string? _apiKey;
         private readonly string _modelo;
 
+        /// <summary>
+        /// Inicializa uma instância de IaQuestaoService.
+        /// </summary>
+        /// <param name="http">cliente HTTP para acessar o serviço.</param>
+        /// <param name="config">Configuração da aplicação.</param>
+        /// <param name="logger">registrador de eventos.</param>
         public IaQuestaoService(
             HttpClient http,
             IConfiguration config,
@@ -56,6 +74,18 @@ namespace EduAssess.Application.Services
             _modelo = config["Gemini:Model"] ?? "gemini-flash-lite-latest";
         }
 
+        /// <summary>
+        /// Gera questões para a disciplina informada.
+        /// </summary>
+        /// <param name="disciplinaId">identificador da disciplina.</param>
+        /// <param name="nomeDisciplina">Nome da disciplina relacionada às questões.</param>
+        /// <param name="assunto">assunto das questões.</param>
+        /// <param name="dificuldade">nível de dificuldade.</param>
+        /// <param name="quantidade">quantidade solicitada.</param>
+        /// <param name="jaExistentes">questões já existentes.</param>
+        /// <param name="recomendacoes">recomendações para a geração.</param>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
+        /// <exception cref="IaQuestaoException">Quando ocorre uma falha ao gerar questões com a IA.</exception>
         public async Task<List<QuestaoRequest>> GerarQuestoesAsync(
             Guid disciplinaId,
             string nomeDisciplina,
@@ -88,8 +118,6 @@ namespace EduAssess.Application.Services
                 $"Gere {quantidade} questão(ões) diferentes entre si.\n" +
                 "Em 'indiceCorreto' informe o número (de 1 a 5) da alternativa correta.";
 
-            // NOVO: recomendações de quem pediu. Limitamos o tamanho e tratamos como DADO, não como
-            // ordem do sistema: o texto vem de um formulário e pode conter qualquer coisa.
             if (!string.IsNullOrWhiteSpace(recomendacoes))
             {
                 var texto = recomendacoes.Trim();
@@ -99,7 +127,6 @@ namespace EduAssess.Application.Services
                     texto.Replace("\"", "'") + "\"";
             }
 
-            // NOVO: lista (curta) de enunciados que já existem, para a IA não repetir.
             if (jaExistentes is { Count: > 0 })
             {
                 prompt += "\nNão repita nem reformule estas questões que já existem:\n" +
@@ -155,8 +182,6 @@ namespace EduAssess.Application.Services
             };
 
             // 1. Chamar a API.
-            // NOVO: se o Gemini estiver sobrecarregado (500/503) tentamos mais uma vez
-            // antes de desistir; erro de cota (429) não adianta repetir.
             var url = $"https://generativelanguage.googleapis.com/v1beta/models/{_modelo}:generateContent";
             string json = "";
 
@@ -247,9 +272,6 @@ namespace EduAssess.Application.Services
 
                 var alt = q.Alternativas.Select(a => (a ?? "").Trim()).ToList();
 
-                // NOVO: a rota de salvar encontra a correta comparando o TEXTO, então alternativas
-                // vazias ou repetidas deixariam a questão ambígua; e os limites abaixo são os mesmos
-                // do QuestaoRequest (a IA às vezes passa do combinado).
                 if (alt.Any(string.IsNullOrWhiteSpace) ||
                     alt.Select(a => a.ToLowerInvariant()).Distinct().Count() != 5 ||
                     alt.Any(a => a.Length > 300) ||

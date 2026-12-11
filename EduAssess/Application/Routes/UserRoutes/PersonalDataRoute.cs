@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 namespace EduAssess.Application.Routes;
 
 /// <summary>
-/// NOVO (LGPD): rotas da tela "Minha conta → Meus dados e privacidade". Ficam como rotas HTTP (e não dentro do circuito Blazor)
+/// rotas da tela "Minha conta → Meus dados e privacidade". Ficam como rotas HTTP (e não dentro do circuito Blazor)
 /// porque baixar um arquivo e encerrar o cookie de sessão só são possíveis numa requisição HTTP de verdade.
 ///   GET  /ui/conta/meus-dados.json   baixa os próprios dados (exige login)
 ///   POST /ui/conta/anonimizar        anonimiza a própria conta (exige senha + digitar ANONIMIZAR) e encerra a sessão

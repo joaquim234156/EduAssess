@@ -12,24 +12,45 @@ namespace EduAssess.Application.Services
     /// </summary>
     public static class QuestaoSeloService
     {
+        /// <summary>Cores disponíveis para identificar visualmente os tipos de selo.</summary>
         public static readonly string[] Cores = ["violet", "blue", "green", "amber", "red", "gray"];
 
         /// <summary>Texto do selo: "ENEM 2021", "Gerada com IA", "FUVEST 2020"...</summary>
+        /// <param name="t">Tipo de selo associado.</param>
+        /// <param name="ano">ano associado ao selo.</param>
+        /// <param name="detalhe">detalhe complementar.</param>
+        /// <returns>Texto resultante da operação.</returns>
         public static string Texto(SeloTipoModel t, int? ano, string? detalhe)
         {
             var main = t.Codigo == SeloCodigos.Vestibular && !string.IsNullOrWhiteSpace(detalhe) ? "Vestibular " + detalhe : t.Nome;
             return ano is null ? main : main + " " + ano;
         }
 
+        /// <summary>
+        /// Converte o selo associado a uma questão para seu DTO.
+        /// </summary>
+        /// <param name="s">Selo associado à questão.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
         public static SeloDto ToDto(QuestaoSeloModel s) =>
             new(s.SeloTipo.Codigo, s.SeloTipo.Nome, s.SeloTipo.Cor, s.Ano, s.Detalhe, s.Exibir, Texto(s.SeloTipo, s.Ano, s.Detalhe));
 
+        /// <summary>
+        /// Lista os tipos de selo ativos no catálogo.
+        /// </summary>
+        /// <param name="db">contexto de acesso aos dados.</param>
+        /// <param name="ct">token de cancelamento da operação.</param>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public static async Task<List<SeloTipoDto>> ListarTiposAsync(AppDbContext db, CancellationToken ct = default) =>
             await db.SelosTipos.AsNoTracking().Where(t => t.Ativo).OrderBy(t => t.Ordem).ThenBy(t => t.Nome)
                 .Select(t => new SeloTipoDto(t.Id, t.Codigo, t.Nome, t.Descricao, t.Cor, t.PermiteAno, t.ExigeAno, t.PermiteDetalhe, t.ExigeDetalhe, t.RotuloDetalhe))
                 .ToListAsync(ct);
 
         /// <summary>Selos (com o tipo) de várias questões, agrupados por questão. Se onlyVisible, só os marcados para exibir.</summary>
+        /// <param name="db">contexto de acesso aos dados.</param>
+        /// <param name="questionIds">identificadores das questões.</param>
+        /// <param name="onlyVisible">indica se devem ser incluídos apenas selos visíveis.</param>
+        /// <param name="ct">token de cancelamento da operação.</param>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public static async Task<Dictionary<Guid, List<SeloDto>>> CarregarAsync(AppDbContext db, IEnumerable<Guid> questionIds, bool onlyVisible, CancellationToken ct = default)
         {
             var ids = questionIds.Distinct().ToList();
@@ -45,6 +66,11 @@ namespace EduAssess.Application.Services
         /// Valida e normaliza os selos pedidos contra o catálogo. Lança ArgumentException com mensagem clara.
         /// Duplicidade (dois selos do mesmo tipo) é recusada.
         /// </summary>
+        /// <param name="db">Contexto de acesso aos dados.</param>
+        /// <param name="inputs">Selos informados para a questão.</param>
+        /// <param name="ct">Token para cancelar a operação.</param>
+        /// <returns>Selos validados e normalizados para persistência.</returns>
+        /// <exception cref="ArgumentException">Quando um selo não existe no catálogo ou seus dados são inválidos.</exception>
         public static async Task<List<(SeloTipoModel Tipo, int? Ano, string? Detalhe, bool Exibir)>> ValidarAsync(
             AppDbContext db, IEnumerable<SeloInput>? inputs, CancellationToken ct = default)
         {
@@ -83,6 +109,11 @@ namespace EduAssess.Application.Services
         /// <summary>
         /// Deixa os selos da questão exatamente como pedido (adiciona, atualiza e remove). Não chama SaveChanges.
         /// </summary>
+        /// <param name="db">contexto de acesso aos dados.</param>
+        /// <param name="questaoId">identificador da questão.</param>
+        /// <param name="inputs">Selos informados para a questão.</param>
+        /// <param name="ct">token de cancelamento da operação.</param>
+        /// <returns>Conclui a operação solicitada.</returns>
         public static async Task SincronizarAsync(AppDbContext db, Guid questaoId, IEnumerable<SeloInput>? inputs, CancellationToken ct = default)
         {
             var wanted = await ValidarAsync(db, inputs, ct);
@@ -101,6 +132,9 @@ namespace EduAssess.Application.Services
         }
 
         /// <summary>Catálogo inicial. Idempotente: só insere o que ainda não existe (por código).</summary>
+        /// <param name="db">contexto de acesso aos dados.</param>
+        /// <param name="ct">token de cancelamento da operação.</param>
+        /// <returns>Conclui a operação solicitada.</returns>
         public static async Task GarantirCatalogoAsync(AppDbContext db, CancellationToken ct = default)
         {
             var padrao = new[]

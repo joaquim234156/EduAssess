@@ -1,7 +1,7 @@
 namespace EduAssess.Application.Security;
 
 /// <summary>
-/// NOVO (mascaramento): como CPF e telefone aparecem para quem VÊ dados de outras pessoas (listas, API).
+/// (mascaramento): como CPF e telefone aparecem para quem VÊ dados de outras pessoas (listas, API).
 /// Regra: mostrar o mínimo para a pessoa se reconhecer/conferir, nunca o número inteiro.
 ///   CPF      12345678901    -> ***.***.***-01
 ///   Telefone 11987654321    -> (11) *****-4321

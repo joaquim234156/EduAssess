@@ -6,26 +6,44 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EduAssess.Application.Services
 {
+    /// <summary>
+    /// Implementa as operações de gerenciamento de instituicao.
+    /// </summary>
     public class InstituicaoService : IInstituicaoService
     {
         private readonly AppDbContext _context;
 
+        /// <summary>
+        /// Inicializa uma instância de InstituicaoService.
+        /// </summary>
+        /// <param name="context">contexto de acesso aos dados.</param>
         public InstituicaoService(AppDbContext context)
         {
             _context = context;
         }
 
+        /// <summary>
+        /// Ativa instituicao.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <returns>Indica se a operação foi concluída com sucesso.</returns>
         public async Task<bool> AtivarInstituicaoAsync(Guid id)
         {
             var instituicao = await _context.Instituicoes.FindAsync(id);
             if (instituicao == null) return false;
 
-            // ALTERADO: usa Enable() para também atualizar a data de alteração (antes só trocava o bool).
             instituicao.Enable();
             await _context.SaveChangesAsync();
             return true;
         }
 
+        /// <summary>
+        /// Atualiza instituicao.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <param name="req">dados recebidos para a operação.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<InstituicaoResponseDTO> AtualizarInstituicaoAsync(Guid id, InstituicaoRequestPut req)
         {
             var instituicao = await _context.Instituicoes.Include(i => i.Mantenedor).FirstOrDefaultAsync(i => i.Id == id);
@@ -34,12 +52,10 @@ namespace EduAssess.Application.Services
                 throw new KeyNotFoundException("Instituição não encontrada.");
             }
 
-            // NOVO: CNPJ e nome (slug) não podem repetir; antes isso estourava no banco com erro 500.
             await GarantirUnicidadeAsync(req.Cnpj, req.Nome, ignorarId: id);
 
             instituicao.Update(req.Nome, req.Cnpj, req.Email, req.Telefone, req.Endereco);
 
-            // NOVO: categoria, sigla, mantenedor (nulo = manter) e cores.
             var tipo = req.Tipo is null ? instituicao.Tipo : ParseTipo(req.Tipo);
             var mantenedorId = req.LimparMantenedor
                 ? null
@@ -54,9 +70,14 @@ namespace EduAssess.Application.Services
             return ToDto(instituicao);
         }
 
+        /// <summary>
+        /// Cadastra uma nova instituição.
+        /// </summary>
+        /// <param name="req">dados recebidos para a operação.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="ArgumentException">Quando os dados fornecidos são inválidos.</exception>
         public async Task<InstituicaoResponseDTO> CriarInstituicaoAsync(InstituicaoRequest req)
         {
-            // NOVO: valida CNPJ e nome (slug) repetidos antes de gravar (antes: erro 500 do banco).
             await GarantirUnicidadeAsync(req.Cnpj, req.Nome, ignorarId: null);
 
             var tipo = ParseTipo(req.Tipo);
@@ -72,6 +93,11 @@ namespace EduAssess.Application.Services
             return ToDto(instituicao);
         }
 
+        /// <summary>
+        /// Remove ou desativa instituicao.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <returns>Indica se a operação foi concluída com sucesso.</returns>
         public async Task<bool> DeletarInstituicaoAsync(Guid id)
         {
             var instituicao = await _context.Instituicoes.FindAsync(id);
@@ -82,12 +108,20 @@ namespace EduAssess.Application.Services
             return true;
         }
 
+        /// <summary>
+        /// Lista instituicoes.
+        /// </summary>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<InstituicaoResponseDTO>> ListarInstituicoesAsync()
         {
             var instituicoes = await _context.Instituicoes.Include(i => i.Mantenedor).OrderBy(i => i.CriadaEm).ToListAsync();
             return instituicoes.Select(ToDto);
         }
 
+        /// <summary>
+        /// Lista instituicoes ativas.
+        /// </summary>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<InstituicaoResponseDTO>> ListarInstituicoesAtivasAsync()
         {
             var instituicoes = await _context.Instituicoes.Include(i => i.Mantenedor)
@@ -96,6 +130,10 @@ namespace EduAssess.Application.Services
             return instituicoes.Select(ToDto);
         }
 
+        /// <summary>
+        /// Lista instituicoes inativas.
+        /// </summary>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<InstituicaoResponseDTO>> ListarInstituicoesInativasAsync()
         {
             var instituicoes = await _context.Instituicoes.Include(i => i.Mantenedor)
@@ -104,6 +142,11 @@ namespace EduAssess.Application.Services
             return instituicoes.Select(ToDto);
         }
 
+        /// <summary>
+        /// Lista instituicoes por usuario.
+        /// </summary>
+        /// <param name="usuarioId">identificador do usuário.</param>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<InstituicaoResponseDTO>> ListarInstituicoesPorUsuarioAsync(Guid usuarioId)
         {
             var instituicoes = await _context.UsuariosInstituicoes
@@ -114,6 +157,12 @@ namespace EduAssess.Application.Services
             return instituicoes.Select(ToDto);
         }
 
+        /// <summary>
+        /// Obtém instituicao pelo identificador.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<InstituicaoResponseDTO> ObterInstituicaoPorIdAsync(Guid id)
         {
             var instituicao = await _context.Instituicoes.Include(i => i.Mantenedor).FirstOrDefaultAsync(i => i.Id == id);
@@ -126,6 +175,10 @@ namespace EduAssess.Application.Services
 
         // ───────────── NOVO: mantenedor, identidade visual e logotipo ─────────────
 
+        /// <summary>
+        /// Lista mantenedores.
+        /// </summary>
+        /// <returns>Coleção de resultados correspondente à consulta.</returns>
         public async Task<IEnumerable<MantenedorResponseDTO>> ListarMantenedoresAsync()
         {
             var rows = await _context.Mantenedores.AsNoTracking().Include(m => m.Instituicoes).OrderBy(m => m.Nome).ToListAsync();
@@ -133,6 +186,13 @@ namespace EduAssess.Application.Services
                 m.Instituicoes.OrderBy(i => i.CriadaEm).Select(i => new MantenedorInstituicaoDTO(i.Id, i.Nome, i.Tipo.ToString(), i.Sigla, i.Ativa)).ToList()));
         }
 
+        /// <summary>
+        /// Atualiza identidade.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <param name="req">dados recebidos para a operação.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<InstituicaoResponseDTO> AtualizarIdentidadeAsync(Guid id, InstituicaoIdentidadeRequest req)
         {
             var instituicao = await _context.Instituicoes.Include(i => i.Mantenedor).FirstOrDefaultAsync(i => i.Id == id)
@@ -142,6 +202,13 @@ namespace EduAssess.Application.Services
             return ToDto(instituicao);
         }
 
+        /// <summary>
+        /// Atualiza a presença do logotipo da instituição ou unidade.
+        /// </summary>
+        /// <param name="id">identificador do registro.</param>
+        /// <param name="temLogo">indica se a instituição possui logotipo.</param>
+        /// <returns>Resultado da operação solicitada.</returns>
+        /// <exception cref="KeyNotFoundException">Quando o registro solicitado não é encontrado.</exception>
         public async Task<InstituicaoResponseDTO> DefinirLogoAsync(Guid id, bool temLogo)
         {
             var instituicao = await _context.Instituicoes.Include(i => i.Mantenedor).FirstOrDefaultAsync(i => i.Id == id)
@@ -196,7 +263,6 @@ namespace EduAssess.Application.Services
             return created;
         }
 
-        // NOVO: o banco tem índice único em Cnpj e Slug; aqui damos uma mensagem clara em vez de estourar o erro.
         private async Task GarantirUnicidadeAsync(string cnpj, string nome, Guid? ignorarId)
         {
             var slug = EduAssess.Extensions.StringExtensions.GenerateSlug(nome);
