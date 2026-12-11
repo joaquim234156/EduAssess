@@ -273,7 +273,7 @@ A aplicação já cifra **CPF e telefone**. O resto do banco (nomes, e-mails, no
 | Login funciona e logo desloga / cai no login em loop | Cookie `Secure` sem HTTPS, ou `Proxy__Enabled` sem o proxy certo | Em servidor: acesse por **HTTPS**. Em teste local: `ALLOW_INSECURE_COOKIES=true`. |
 | Todos ficam deslogados a cada deploy | Chaves de sessão não persistiram | O volume `appdata` precisa existir (`/data/keys`). Não rode `down -v`. |
 | Fotos somem depois do deploy | Volume `/data` não montado | Confirme `volumes: appdata:/data` e `Storage__DataPath=/data`. |
-| `Permission denied` em `/data` | Dono do volume não é o usuário do app | `docker compose exec -u root app chown -R 1654:1654 /data` (o UID do usuário `app` nas imagens .NET 8 é 1654; confira com `docker compose exec app id`). |
+| `Permission denied` em `/data` | Dono do volume não é o usuário do app | `docker compose exec -u root app chown -R 1654:1654 /data` (o UID do usuário `app` nas imagens .NET 10 é 1654; confira com `docker compose exec app id`). |
 | Painel abre mas não responde cliques (circuito desconectado) | WebSocket bloqueado | O Caddy já encaminha WebSocket; em outro proxy, habilite `Upgrade`/`Connection`. |
 | `502 Bad Gateway` no Caddy | Aplicação caindo ou ainda subindo | `docker compose logs app`; aguarde o healthcheck ficar saudável. |
 | Healthcheck do `app` fica `unhealthy` | O teste do compose usa `bash` e `/dev/tcp`; imagem sem `bash` ou mudança de rota | Confira `curl` do host em `127.0.0.1:8080/health`; se funcionar, ajuste ou remova o `healthcheck` do `app`. |

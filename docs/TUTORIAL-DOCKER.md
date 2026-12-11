@@ -50,7 +50,7 @@ Anatomia do `docker run`:
 ## 3. O Dockerfile do EduAssess, linha por linha
 
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ```
 Começa de uma imagem com o **SDK do .NET** (compilador). O apelido `build` identifica esta etapa.
 
@@ -62,7 +62,7 @@ RUN dotnet publish EduAssess/EduAssess.csproj -c Release -o /app /p:UseAppHost=f
 Copia o código (respeitando o `.dockerignore`) e **compila/publica** em modo Release na pasta `/app`.
 
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/aspnet:8.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
 ```
