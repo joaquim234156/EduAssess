@@ -24,7 +24,7 @@
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
 		<PackageReference Include="MiniValidation" Version="0.8.0" />
-		<PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+		<PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
 		<!--Essa versao com vulnerabilidades conhecidas esta aqui para teste mas quando for rodar em producao, deve ser atualizada-->
 		<!--Recomendo pegar a licença do SixLabors.ImageSharp-->
 		<PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
